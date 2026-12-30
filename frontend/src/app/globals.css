@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+:root {
+  --wine: #79152a;
+  --deep: #45151d;
+  --off: #f6f3ec;
+  --paper: #fbfaf7;
+  --ink: #2c2724;
+  --muted: #756e67;
+  --gold: #c79a52;
+  --rose: #a85a63;
+  --green: #247a5a;
+  --line: #e8e2d8;
+}
+
+@theme inline {
+  --color-wine: #79152a;
+  --color-deep: #45151d;
+  --color-off: #f6f3ec;
+  --color-paper: #fbfaf7;
+  --color-ink: #2c2724;
+  --color-muted: #756e67;
+  --color-gold: #c79a52;
+  --color-rose: #a85a63;
+  --color-emerald-wa: #247a5a;
+  --color-line: #e8e2d8;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Jost", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-display {
+  font-family: var(--font-serif);
+}
+
+.luxury-shadow {
+  box-shadow: 0 18px 45px rgba(69, 21, 29, 0.08);
+}
+
+.luxury-border {
+  border-color: var(--line);
+}
+
+/* Marquee strip */
+@keyframes homMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.hom-strip-track {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  width: max-content;
+  white-space: nowrap;
+}
+
+html.motion .hom-strip-track {
+  animation: homMarquee 34s linear infinite;
+}
+
+.hom-strip:hover .hom-strip-track {
+  animation-play-state: paused;
+}
+
+/* Hero emblem SVG animated border & light sweep */
+@keyframes homDrawFrame {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.hom-frame-line {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hom-frame-line rect {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.72;
+}
+
+html.motion .hom-frame-line rect {
+  animation: homDrawFrame 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.motion .hom-strip-track,
+  html.motion .hom-frame-line rect,
+  html.motion .hom-frame-sweep,
+  html.motion .hom-hero-enter,
+  html.motion .hom-hero-enter-delay,
+  html.motion .animate-soft-pulse {
+    animation: none !important;
+  }
+}
+
+@keyframes homSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  45%, 100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.hom-frame-sweep {
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.38),
+    transparent
+  );
+  pointer-events: none;
+  transform: translateX(-140%) skewX(-18deg);
+}
+
+html.motion .hom-frame-sweep {
+  animation: homSweep 5.5s ease-in-out infinite 1.2s;
+}
+
+@keyframes homFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html.motion .hom-hero-enter {
+  animation: homFadeUp 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+html.motion .hom-hero-enter-delay {
+  animation: homFadeUp 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.14s both;
+}
+
+@keyframes softPulse {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+html.motion .animate-soft-pulse {
+  animation: softPulse 3.2s ease-in-out infinite;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--off);
+}
+::-webkit-scrollbar-thumb {
+  background: #d5cbbd;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold);
+}

@@ -1,0 +1,1177 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  BarChart3,
+  Database,
+  Download,
+  FileText,
+  FolderPlus,
+  Instagram,
+  Layers,
+  MessageCircle,
+  Package,
+  Plus,
+  RefreshCw,
+  ShoppingCart,
+  Tag,
+  Trash2,
+  Upload,
+  Users,
+} from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { apiFetch, getToken } from "@/lib/api";
+import { useApp } from "@/lib/context";
+import { formatDate, formatINR, statusBadgeClass, statusLabel } from "@/lib/format";
+import type { Category, Coupon, Order, PolicyPage, Product, Review } from "@/lib/types";
+
+type AdminTab =
+  | "overview"
+  | "orders"
+  | "products"
+  | "categories"
+  | "customers"
+  | "coupons"
+  | "instagram"
+  | "engagement"
+  | "policies";
+
+const CHART_COLORS = ["#79152a", "#c79a52", "#45151d", "#247a5a", "#a85a63", "#8b7c6d"];
+
+export default function AdminDashboardPage() {
+  const { user, authLoading, loginWithToken, toast } = useApp();
+  const [tab, setTab] = useState<AdminTab>("overview");
+  const [loading, setLoading] = useState(false);
+
+  // Admin Login fallback if not signed in as admin
+  const [loginEmail, setLoginEmail] = useState("admin@houseofmidhuna.com");
+  const [loginPassword, setLoginPassword] = useState("");
+
+  // Dashboard data
+  const [overview, setOverview] = useState<any>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [orderFilter, setOrderFilter] = useState<"ALL" | "WEBSITE" | "WHATSAPP" | "PREORDER">("ALL");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [enquiries, setEnquiries] = useState<any[]>([]);
+  const [newsletterCount, setNewsletterCount] = useState(0);
+  const [policies, setPolicies] = useState<PolicyPage[]>([]);
+  const [igStatus, setIgStatus] = useState<any>(null);
+  const [newIgUrl, setNewIgUrl] = useState("");
+  const [newIgCaption, setNewIgCaption] = useState("");
+  const [syncingIg, setSyncingIg] = useState(false);
+
+  // Forms / modals
+  const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [waModalOpen, setWaModalOpen] = useState(false);
+  const [waForm, setWaForm] = useState({
+    customer_name: "",
+    phone: "",
+    product_id: "",
+    size: "M",
+    color: "Wine",
+    quantity: 1,
+    unit_price: "",
+    amount_paid: "",
+    city: "Hyderabad",
+    state: "Telangana",
+    pincode: "500033",
+    is_preorder: false,
+    notes: "",
+  });
+  const [newCat, setNewCat] = useState({ name: "", description: "", parent_id: "", accent_color: "#79152a" });
+  const [newCoupon, setNewCoupon] = useState({ code: "", description: "", discount_type: "percent", value: "10", min_order_amount: "2000" });
+  const [editingPolicy, setEditingPolicy] = useState<PolicyPage | null>(null);
+
+  const loadAll = useCallback(async () => {
+    if (!user || user.role !== "admin") return;
+    setLoading(true);
+    try {
+      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig] = await Promise.all([
+        apiFetch("/admin/overview"),
+        apiFetch<{ orders: Order[] }>("/admin/orders"),
+        apiFetch<{ products: Product[] }>("/admin/products"),
+        apiFetch<{ categories: Category[] }>("/admin/categories"),
+        apiFetch<{ customers: any[] }>("/admin/customers"),
+        apiFetch<{ coupons: Coupon[] }>("/admin/coupons"),
+        apiFetch<{ reviews: Review[] }>("/admin/reviews"),
+        apiFetch<{ enquiries: any[]; newsletter_count: number }>("/admin/enquiries"),
+        apiFetch<{ policies: PolicyPage[] }>("/admin/policies"),
+        apiFetch("/admin/instagram"),
+      ]);
+      setOverview(ov);
+      setOrders(ord.orders || []);
+      setProducts(prod.products || []);
+      setCategories(cat.categories || []);
+      setCustomers(cust.customers || []);
+      setCoupons(cpn.coupons || []);
+      setReviews(rev.reviews || []);
+      setEnquiries(enq.enquiries || []);
+      setNewsletterCount(enq.newsletter_count || 0);
+      setPolicies(pol.policies || []);
+      setIgStatus(ig);
+    } catch (err: any) {
+      toast(err.message || "Failed to load admin data.", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [user, toast]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch<{ token: string; user: any }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      if (res.user.role !== "admin") {
+        toast("This account does not have admin privileges.", "error");
+        return;
+      }
+      loginWithToken(res.token, res.user);
+      toast("Signed in to Admin Console");
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const handleUploadFile = async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const res = await apiFetch<{ url: string; type: "image" | "video" }>("/uploads", {
+        method: "POST",
+        body: fd,
+      });
+      setEditingProduct((prev: any) => ({
+        ...prev,
+        media: [...(prev.media || []), { url: res.url, type: res.type, alt: prev.name || "" }],
+      }));
+      toast(`Uploaded ${res.type}!`);
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const saveProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (editingProduct.id) {
+        await apiFetch(`/admin/products/${editingProduct.id}`, {
+          method: "PUT",
+          body: JSON.stringify(editingProduct),
+        });
+        toast("Product updated!");
+      } else {
+        await apiFetch("/admin/products", {
+          method: "POST",
+          body: JSON.stringify(editingProduct),
+        });
+        toast("Product created!");
+      }
+      setEditingProduct(null);
+      loadAll();
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const deleteProduct = async (id: number) => {
+    if (!confirm("Delete this product permanently?")) return;
+    await apiFetch(`/admin/products/${id}`, { method: "DELETE" });
+    toast("Product removed.");
+    loadAll();
+  };
+
+  const createWaOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch("/admin/orders/whatsapp", {
+        method: "POST",
+        body: JSON.stringify({
+          ...waForm,
+          product_id: waForm.product_id ? Number(waForm.product_id) : undefined,
+          unit_price: waForm.unit_price ? Number(waForm.unit_price) : undefined,
+          amount_paid: waForm.amount_paid ? Number(waForm.amount_paid) : 0,
+        }),
+      });
+      setWaModalOpen(false);
+      toast("WhatsApp order added to Unified OMS!");
+      loadAll();
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const updateOrderStatus = async (order: Order, nextStatus: string, awb?: string, courier?: string) => {
+    try {
+      await apiFetch(`/admin/orders/${order.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          status: nextStatus,
+          awb_number: awb ?? order.awb_number,
+          courier_name: courier ?? order.courier_name,
+          tracking_url: awb ? `https://shiprocket.co/tracking/${awb}` : order.tracking_url,
+        }),
+      });
+      toast(`Order ${order.order_number} updated to ${statusLabel(nextStatus)}`);
+      loadAll();
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const generateBalanceLink = async (order: Order) => {
+    try {
+      const res = await apiFetch<{ balance_payment_link: string }>(`/admin/orders/${order.id}/balance-link`, {
+        method: "POST",
+      });
+      navigator.clipboard?.writeText(res.balance_payment_link).catch(() => {});
+      toast("Balance payment link generated & copied!");
+      loadAll();
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const refundOrder = async (order: Order) => {
+    const amt = prompt(`Refund amount for ${order.order_number} (Paid: ₹${order.amount_paid}):`, String(order.amount_paid));
+    if (!amt) return;
+    try {
+      await apiFetch(`/admin/orders/${order.id}/refund`, {
+        method: "POST",
+        body: JSON.stringify({ amount: Number(amt), reason: "Admin initiated refund" }),
+      });
+      toast("Refund initiated!");
+      loadAll();
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const downloadAuthenticated = async (endpoint: string, filename: string) => {
+    const token = getToken();
+    const res = await fetch(`/api${endpoint}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      toast("Download failed", "error");
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (authLoading) return <div className="py-24 text-center text-sm">Checking admin access...</div>;
+
+  if (!user || user.role !== "admin") {
+    return (
+      <div className="max-w-md mx-auto px-6 py-20">
+        <form onSubmit={handleAdminLogin} className="bg-white border border-[#e8e2d8] rounded-3xl p-8 space-y-4 luxury-shadow">
+          <div className="text-center mb-2">
+            <img src="/images/logo.png" alt="" className="h-14 mx-auto mb-2 object-contain" />
+            <h1 className="font-serif-display text-3xl text-[#2c2724]">Admin Console</h1>
+            <p className="text-xs text-[#756e67]">House of Midhuna Management Dashboard</p>
+          </div>
+          <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="Admin Email" className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
+          <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Admin Password" className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
+          <button type="submit" className="w-full h-11 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.6px] hover:bg-[#79152a]">
+            Sign In to Admin
+          </button>
+          <p className="text-[11px] text-[#756e67] text-center pt-2 border-t border-[#e8e2d8]">
+            Demo credentials: <code>admin@houseofmidhuna.com</code> / <code>MidhunaAdmin@2026</code>
+          </p>
+        </form>
+      </div>
+    );
+  }
+
+  const filteredOrders = orders.filter((o) => {
+    if (orderFilter === "WEBSITE") return o.source === "WEBSITE";
+    if (orderFilter === "WHATSAPP") return o.source === "WHATSAPP";
+    if (orderFilter === "PREORDER") return o.is_preorder;
+    return true;
+  });
+
+  const kpis = overview?.kpis || {};
+
+  return (
+    <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-10 py-10 space-y-8">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e8e2d8] pb-6">
+        <div>
+          <p className="text-[10px] uppercase tracking-[2.4px] text-[#756e67]">House of Midhuna · Super Admin</p>
+          <h1 className="font-serif-display text-4xl text-[#2c2724]">Operations &amp; Analytics</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => downloadAuthenticated("/admin/export/orders.csv", "house-of-midhuna-orders.csv")}
+            className="h-9 px-4 rounded-full border border-[#ddd5ca] bg-white text-[11px] flex items-center gap-1.5 hover:border-[#45151d]"
+          >
+            <Download size={13} /> Orders CSV
+          </button>
+          <button
+            onClick={() => downloadAuthenticated("/admin/backup/db", "house-of-midhuna-backup.db")}
+            className="h-9 px-4 rounded-full border border-[#ddd5ca] bg-white text-[11px] flex items-center gap-1.5 hover:border-[#45151d]"
+          >
+            <Database size={13} /> DB Backup
+          </button>
+          <button
+            onClick={loadAll}
+            className="h-9 px-4 rounded-full bg-[#45151d] text-white text-[11px] flex items-center gap-1.5"
+          >
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {([
+          { id: "overview", label: "Analytics & Overview", icon: BarChart3 },
+          { id: "orders", label: `Orders (${orders.length})`, icon: ShoppingCart },
+          { id: "products", label: `Products (${products.length})`, icon: Package },
+          { id: "categories", label: `Categories (${categories.length})`, icon: Layers },
+          { id: "customers", label: `Customers (${customers.length})`, icon: Users },
+          { id: "coupons", label: `Coupons (${coupons.length})`, icon: Tag },
+          { id: "instagram", label: "Instagram Reels", icon: Instagram },
+          { id: "engagement", label: `Reviews & WA Leads (${enquiries.length})`, icon: MessageCircle },
+          { id: "policies", label: "Legal Policies CMS", icon: FileText },
+        ] as Array<{ id: AdminTab; label: string; icon: any }>).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            className={`h-10 px-4 rounded-full text-[11px] flex items-center gap-1.5 border transition-colors ${
+              tab === id ? "bg-[#45151d] text-white border-[#45151d]" : "bg-white border-[#ddd5ca] text-[#514943] hover:border-[#79152a]"
+            }`}
+          >
+            <Icon size={13} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ==================== TAB 1: ANALYTICS & OVERVIEW ==================== */}
+      {tab === "overview" && overview && (
+        <div className="space-y-8">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: "Daily Sales", val: formatINR(kpis.daily_sales), sub: `Weekly: ${formatINR(kpis.weekly_sales)}` },
+              { label: "Monthly Sales (30d)", val: formatINR(kpis.monthly_sales), sub: `${kpis.total_orders} valid orders total` },
+              { label: "Website vs WhatsApp", val: formatINR(kpis.website_sales), sub: `WA: ${formatINR(kpis.whatsapp_sales)} (${kpis.whatsapp_orders} orders)` },
+              { label: "Conversion Rate", val: `${kpis.conversion_rate}%`, sub: `${kpis.unique_visitors_period} unique visitors (30d)` },
+              { label: "Visitors Today", val: kpis.daily_visitors, sub: `${kpis.unique_visitors_today} unique today` },
+              { label: "Add-to-Cart Activity", val: kpis.add_to_cart_count, sub: `${kpis.abandoned_cart_count} abandoned carts` },
+              { label: "WhatsApp Clicks", val: kpis.whatsapp_clicks, sub: `${kpis.preorder_orders} pre-order bookings` },
+              { label: "Customers & Stock", val: kpis.total_customers, sub: `${kpis.low_stock_variants} low-stock variants` },
+            ].map((card) => (
+              <div key={card.label} className="bg-white border border-[#e8e2d8] rounded-2xl p-5">
+                <p className="text-[10px] uppercase tracking-[1.6px] text-[#756e67]">{card.label}</p>
+                <p className="font-serif-display text-3xl text-[#45151d] mt-1">{card.val}</p>
+                <p className="text-[11px] text-[#756e67] mt-1">{card.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-6">
+            {/* Sales Trend */}
+            <div className="lg:col-span-8 bg-white border border-[#e8e2d8] rounded-2xl p-6">
+              <h2 className="font-serif-display text-2xl mb-4">14-Day Sales &amp; Visitor Trend</h2>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={overview.sales_trend}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#eee8df" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Area type="monotone" dataKey="sales" name="Sales (₹)" stroke="#79152a" fill="#79152a" fillOpacity={0.14} />
+                    <Area type="monotone" dataKey="visitors" name="Visitors" stroke="#c79a52" fill="#c79a52" fillOpacity={0.18} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Traffic Sources */}
+            <div className="lg:col-span-4 bg-white border border-[#e8e2d8] rounded-2xl p-6">
+              <h2 className="font-serif-display text-2xl mb-4">Traffic Sources</h2>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={overview.traffic_sources} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" stroke="#eee8df" />
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis dataKey="source" type="category" width={92} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Bar dataKey="visitors" radius={[0, 6, 6, 0]}>
+                      {(overview.traffic_sources || []).map((_: any, i: number) => (
+                        <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-3 gap-6">
+            {/* Most Viewed Products */}
+            <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6">
+              <h3 className="font-serif-display text-2xl mb-3">Most Viewed Products</h3>
+              <ul className="divide-y divide-[#f0ece5] text-xs">
+                {(overview.most_viewed_products || []).map((p: any) => (
+                  <li key={p.product_id} className="py-2.5 flex justify-between gap-2">
+                    <Link href={`/product/${p.slug}`} className="hover:text-[#79152a] font-medium truncate">
+                      {p.name}
+                    </Link>
+                    <span className="text-[#756e67] shrink-0">{p.views} views</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Popular Categories */}
+            <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6">
+              <h3 className="font-serif-display text-2xl mb-3">Popular Categories</h3>
+              <ul className="divide-y divide-[#f0ece5] text-xs">
+                {(overview.popular_categories || []).map((c: any) => (
+                  <li key={c.category_id} className="py-2.5 flex justify-between gap-2">
+                    <span className="font-medium">{c.name}</span>
+                    <span className="text-[#756e67]">{c.units_sold} sold · {c.views} views</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Abandoned Carts */}
+            <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6">
+              <h3 className="font-serif-display text-2xl mb-3">Abandoned Carts</h3>
+              {(overview.abandoned_carts || []).length === 0 ? (
+                <p className="text-xs text-[#756e67]">No abandoned carts right now.</p>
+              ) : (
+                <ul className="divide-y divide-[#f0ece5] text-xs">
+                  {overview.abandoned_carts.map((c: any) => (
+                    <li key={c.id} className="py-2.5 space-y-0.5">
+                      <div className="flex justify-between">
+                        <strong>{c.email || c.phone || c.session_id.slice(0, 12)}</strong>
+                        <span className="text-[#79152a] font-semibold">{formatINR(c.estimated_value)}</span>
+                      </div>
+                      <p className="text-[#756e67] truncate">{c.items.join(", ")}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 2: UNIFIED ORDERS ==================== */}
+      {tab === "orders" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex gap-2">
+              {(["ALL", "WEBSITE", "WHATSAPP", "PREORDER"] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setOrderFilter(f)}
+                  className={`px-4 h-9 rounded-full text-[10px] uppercase tracking-wider border ${
+                    orderFilter === f ? "bg-[#79152a] text-white border-[#79152a]" : "bg-white border-[#ddd5ca]"
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => setWaModalOpen(true)}
+              className="h-9 px-5 rounded-full bg-[#247a5a] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5"
+            >
+              <Plus size={14} /> Log WhatsApp Order
+            </button>
+          </div>
+
+          <div className="bg-white border border-[#e8e2d8] rounded-2xl overflow-x-auto">
+            <table className="w-full text-xs text-left min-w-[920px]">
+              <thead className="bg-[#f6f3ec] text-[10px] uppercase tracking-wider text-[#756e67]">
+                <tr>
+                  <th className="p-3.5">Order / Source</th>
+                  <th className="p-3.5">Customer</th>
+                  <th className="p-3.5">Items</th>
+                  <th className="p-3.5">Amounts</th>
+                  <th className="p-3.5">Status</th>
+                  <th className="p-3.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f0ece5]">
+                {filteredOrders.map((o) => (
+                  <tr key={o.id} className="align-top">
+                    <td className="p-3.5">
+                      <p className="font-semibold text-[#2c2724]">{o.order_number}</p>
+                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-semibold ${o.source === "WHATSAPP" ? "bg-emerald-50 text-emerald-800" : "bg-indigo-50 text-indigo-800"}`}>
+                        {o.source}
+                      </span>
+                      {o.is_preorder && (
+                        <span className="ml-1 inline-block px-2 py-0.5 rounded-full text-[9px] bg-amber-100 text-amber-900">
+                          PRE-ORDER
+                        </span>
+                      )}
+                      <p className="text-[10px] text-[#9a8f84] mt-1">{formatDate(o.created_at)}</p>
+                    </td>
+                    <td className="p-3.5">
+                      <p className="font-medium">{o.customer_name}</p>
+                      <p className="text-[#756e67]">{o.guest_phone}</p>
+                      <p className="text-[#756e67]">{o.guest_email}</p>
+                    </td>
+                    <td className="p-3.5 max-w-[210px]">
+                      {o.items.map((i) => (
+                        <p key={i.id} className="truncate">{i.product_name} ({i.size}) ×{i.quantity}</p>
+                      ))}
+                    </td>
+                    <td className="p-3.5">
+                      <p><strong>{formatINR(o.total_amount)}</strong></p>
+                      <p className="text-emerald-700">Paid: {formatINR(o.amount_paid)}</p>
+                      {o.balance_due > 0 && <p className="text-amber-800">Due: {formatINR(o.balance_due)}</p>}
+                      {o.refund_amount > 0 && <p className="text-rose-700">Refunded: {formatINR(o.refund_amount)}</p>}
+                    </td>
+                    <td className="p-3.5">
+                      <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-medium mb-2 ${statusBadgeClass(o.status)}`}>
+                        {statusLabel(o.status)}
+                      </span>
+                      <select
+                        value={o.status}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (next === "dispatched") {
+                            const awb = prompt("Enter Courier AWB number:", o.awb_number || "") || "";
+                            const courier = prompt("Enter Courier Name:", o.courier_name || "Delhivery") || "Delhivery";
+                            updateOrderStatus(o, next, awb, courier);
+                          } else {
+                            updateOrderStatus(o, next);
+                          }
+                        }}
+                        className="block w-36 h-8 px-2 rounded-lg border border-[#ddd5ca] text-[11px] bg-white"
+                      >
+                        <option value="pending_payment">Pending Payment</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="preorder_waiting">Pre-Order Waiting</option>
+                        <option value="processing">Processing</option>
+                        <option value="dispatched">Dispatched</option>
+                        <option value="delivered">Delivered</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                      {o.awb_number && <p className="text-[10px] text-[#756e67] mt-1">AWB: {o.awb_number}</p>}
+                    </td>
+                    <td className="p-3.5 space-y-1.5">
+                      {o.balance_due > 0 && (
+                        <button
+                          onClick={() => generateBalanceLink(o)}
+                          className="block px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 text-[10px] hover:bg-amber-100"
+                        >
+                          Balance Link
+                        </button>
+                      )}
+                      {o.amount_paid > 0 && o.status !== "refunded" && (
+                        <button
+                          onClick={() => refundOrder(o)}
+                          className="block px-2.5 py-1 rounded border border-rose-300 text-rose-700 text-[10px] hover:bg-rose-50"
+                        >
+                          Issue Refund
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 3: PRODUCTS ==================== */}
+      {tab === "products" && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              onClick={() =>
+                setEditingProduct({
+                  name: "",
+                  sku: "",
+                  category_id: categories[0]?.id || 1,
+                  collection_tag: "Heritage Bloom",
+                  description: "",
+                  fabric_details: "",
+                  care_instructions: "Dry clean only.",
+                  base_price: 4500,
+                  compare_at_price: "",
+                  is_active: true,
+                  is_new_arrival: true,
+                  is_bestseller: false,
+                  is_featured: true,
+                  is_preorder: false,
+                  preorder_dispatch_date: "",
+                  preorder_advance_percent: 50,
+                  media: [],
+                  variants: [
+                    { size: "S", color: "Wine", color_hex: "#79152a", stock_qty: 8 },
+                    { size: "M", color: "Wine", color_hex: "#79152a", stock_qty: 10 },
+                    { size: "L", color: "Wine", color_hex: "#79152a", stock_qty: 6 },
+                  ],
+                })
+              }
+              className="h-10 px-5 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5"
+            >
+              <Plus size={14} /> Add New Product
+            </button>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {products.map((p) => (
+              <div key={p.id} className="bg-white border border-[#e8e2d8] rounded-2xl p-4 flex gap-4">
+                <img src={p.primary_image} alt={p.name} className="w-20 h-28 rounded-xl object-cover bg-[#eee7dc] shrink-0" />
+                <div className="flex-1 min-w-0 flex flex-col justify-between">
+                  <div>
+                    <p className="text-[10px] text-[#756e67] uppercase">{p.category_name} · {p.sku}</p>
+                    <h3 className="font-serif-display text-lg leading-tight truncate">{p.name}</h3>
+                    <p className="text-sm font-semibold text-[#45151d] mt-1">{formatINR(p.base_price)}</p>
+                    <div className="flex flex-wrap gap-1 mt-1.5 text-[9px] uppercase">
+                      {p.is_bestseller && <span className="px-1.5 py-0.5 bg-[#f6f3ec] rounded">Bestseller</span>}
+                      {p.is_preorder && <span className="px-1.5 py-0.5 bg-amber-100 text-amber-900 rounded">Pre-Order</span>}
+                      <span className="px-1.5 py-0.5 bg-stone-100 rounded">Stock: {p.total_stock}</span>
+                    </div>
+                  </div>
+                  <div className="flex gap-2 mt-3">
+                    <button onClick={() => setEditingProduct(p)} className="px-3 py-1 rounded-full border border-[#45151d] text-[10px] uppercase tracking-wider">Edit</button>
+                    <button onClick={() => deleteProduct(p.id)} className="px-3 py-1 rounded-full border border-rose-300 text-rose-700 text-[10px] uppercase tracking-wider">Delete</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 4: CATEGORIES ==================== */}
+      {tab === "categories" && (
+        <div className="grid lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch("/admin/categories", { method: "POST", body: JSON.stringify(newCat) });
+                setNewCat({ name: "", description: "", parent_id: "", accent_color: "#79152a" });
+                toast("Category created!");
+                loadAll();
+              } catch (err: any) {
+                toast(err.message, "error");
+              }
+            }}
+            className="lg:col-span-4 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-3 h-fit"
+          >
+            <h2 className="font-serif-display text-2xl flex items-center gap-2"><FolderPlus size={18} /> Add Category</h2>
+            <input required placeholder="Category / Subcategory Name" value={newCat.name} onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm" />
+            <select value={newCat.parent_id} onChange={(e) => setNewCat({ ...newCat, parent_id: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm bg-white">
+              <option value="">Top-Level Category</option>
+              {categories.filter((c) => !c.parent_id).map((c) => (
+                <option key={c.id} value={c.id}>Subcategory of {c.name}</option>
+              ))}
+            </select>
+            <textarea rows={2} placeholder="Short description" value={newCat.description} onChange={(e) => setNewCat({ ...newCat, description: e.target.value })} className="w-full p-3 rounded-lg border border-[#ddd5ca] text-sm" />
+            <button type="submit" className="w-full h-10 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider">Create</button>
+          </form>
+
+          <div className="lg:col-span-8 bg-white border border-[#e8e2d8] rounded-2xl divide-y divide-[#f0ece5]">
+            {categories.map((c) => (
+              <div key={c.id} className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="font-medium text-sm">
+                    {c.parent_id ? "↳ " : ""}{c.name} <span className="text-[11px] text-[#756e67]">(/{c.slug})</span>
+                  </p>
+                  {c.description && <p className="text-xs text-[#756e67]">{c.description}</p>}
+                </div>
+                <button
+                  onClick={async () => {
+                    try {
+                      await apiFetch(`/admin/categories/${c.id}`, { method: "DELETE" });
+                      toast("Category deleted.");
+                      loadAll();
+                    } catch (err: any) {
+                      toast(err.message, "error");
+                    }
+                  }}
+                  className="text-[#9a8f84] hover:text-rose-700"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 5: CUSTOMERS ==================== */}
+      {tab === "customers" && (
+        <div className="bg-white border border-[#e8e2d8] rounded-2xl overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-[#f6f3ec] text-[10px] uppercase tracking-wider text-[#756e67]">
+              <tr>
+                <th className="p-3.5">Customer</th>
+                <th className="p-3.5">Email</th>
+                <th className="p-3.5">Phone</th>
+                <th className="p-3.5">Orders</th>
+                <th className="p-3.5">Total Spend</th>
+                <th className="p-3.5">Joined</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f0ece5]">
+              {customers.map((c) => (
+                <tr key={c.id}>
+                  <td className="p-3.5 font-medium">{c.full_name}</td>
+                  <td className="p-3.5">{c.email}</td>
+                  <td className="p-3.5">{c.phone || "—"}</td>
+                  <td className="p-3.5">{c.order_count}</td>
+                  <td className="p-3.5 font-semibold text-[#45151d]">{formatINR(c.total_spend)}</td>
+                  <td className="p-3.5 text-[#756e67]">{formatDate(c.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ==================== TAB 6: COUPONS ==================== */}
+      {tab === "coupons" && (
+        <div className="grid lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch("/admin/coupons", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    ...newCoupon,
+                    value: Number(newCoupon.value),
+                    min_order_amount: Number(newCoupon.min_order_amount),
+                  }),
+                });
+                setNewCoupon({ code: "", description: "", discount_type: "percent", value: "10", min_order_amount: "2000" });
+                toast("Coupon created!");
+                loadAll();
+              } catch (err: any) {
+                toast(err.message, "error");
+              }
+            }}
+            className="lg:col-span-4 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-3 h-fit"
+          >
+            <h2 className="font-serif-display text-2xl">Create Coupon</h2>
+            <input required placeholder="CODE (e.g. DIWALI15)" value={newCoupon.code} onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })} className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm uppercase" />
+            <input placeholder="Description" value={newCoupon.description} onChange={(e) => setNewCoupon({ ...newCoupon, description: e.target.value })} className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm" />
+            <div className="grid grid-cols-2 gap-2">
+              <select value={newCoupon.discount_type} onChange={(e) => setNewCoupon({ ...newCoupon, discount_type: e.target.value })} className="h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm bg-white">
+                <option value="percent">Percent (%)</option>
+                <option value="flat">Flat (₹)</option>
+              </select>
+              <input type="number" required value={newCoupon.value} onChange={(e) => setNewCoupon({ ...newCoupon, value: e.target.value })} placeholder="Value" className="h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm" />
+            </div>
+            <input type="number" value={newCoupon.min_order_amount} onChange={(e) => setNewCoupon({ ...newCoupon, min_order_amount: e.target.value })} placeholder="Min Order ₹" className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm" />
+            <button type="submit" className="w-full h-10 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider">Create Coupon</button>
+          </form>
+
+          <div className="lg:col-span-8 space-y-3">
+            {coupons.map((c) => (
+              <div key={c.id} className="bg-white border border-[#e8e2d8] rounded-2xl p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-semibold text-sm text-[#79152a]">{c.code} · {c.discount_type === "percent" ? `${c.value}% OFF` : `₹${c.value} OFF`}</p>
+                  <p className="text-xs text-[#756e67]">{c.description} · Min {formatINR(c.min_order_amount)} · Used {c.used_count}×</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={async () => {
+                      await apiFetch(`/admin/coupons/${c.id}`, { method: "PUT", body: JSON.stringify({ is_active: !c.is_active }) });
+                      loadAll();
+                    }}
+                    className={`px-3 py-1 rounded-full text-[10px] border ${c.is_active ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-stone-100 text-stone-600"}`}
+                  >
+                    {c.is_active ? "Active" : "Paused"}
+                  </button>
+                  <button onClick={async () => { await apiFetch(`/admin/coupons/${c.id}`, { method: "DELETE" }); loadAll(); }} className="text-[#9a8f84] hover:text-rose-700"><Trash2 size={14} /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB: INSTAGRAM REELS & FEED ==================== */}
+      {tab === "instagram" && (
+        <div className="grid lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 space-y-5">
+            {/* Status card */}
+            <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif-display text-2xl flex items-center gap-2">
+                  <Instagram size={18} className="text-[#79152a]" /> @wardrobewins_3107
+                </h2>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${
+                  igStatus?.mode === "graph_api_live"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : igStatus?.mode === "manual_embeds"
+                    ? "bg-sky-50 text-sky-800 border-sky-200"
+                    : "bg-amber-50 text-amber-800 border-amber-200"
+                }`}>
+                  {igStatus?.mode || "preview"}
+                </span>
+              </div>
+              <p className="text-xs text-[#5e574f] leading-relaxed">
+                Meta retired the old Basic Display API (Dec 2024). To pull videos automatically,
+                set <code>INSTAGRAM_ACCESS_TOKEN</code> in <code>backend/.env</code> for a free{" "}
+                <strong>Business/Creator account</strong>, or paste any Reel URL below for instant
+                official embedding.
+              </p>
+              {igStatus?.api_error && (
+                <p className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-lg">{igStatus.api_error}</p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  disabled={syncingIg}
+                  onClick={async () => {
+                    setSyncingIg(true);
+                    try {
+                      const res = await apiFetch<{ video_count: number; total_items: number }>("/admin/instagram/sync", { method: "POST" });
+                      toast(`Synced ${res.total_items} items (${res.video_count} videos)!`);
+                      loadAll();
+                    } catch (err: any) {
+                      toast(err.message, "error");
+                    } finally {
+                      setSyncingIg(false);
+                    }
+                  }}
+                  className="h-9 px-4 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <RefreshCw size={12} className={syncingIg ? "animate-spin" : ""} /> Sync Graph API
+                </button>
+                <a
+                  href="https://www.instagram.com/wardrobewins_3107/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-9 px-4 rounded-full border border-[#ddd5ca] text-[10px] uppercase tracking-wider flex items-center"
+                >
+                  Open Profile ↗
+                </a>
+              </div>
+            </div>
+
+            {/* Add Reel/Post URL */}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await apiFetch("/admin/instagram", {
+                    method: "POST",
+                    body: JSON.stringify({ url: newIgUrl, caption: newIgCaption }),
+                  });
+                  setNewIgUrl("");
+                  setNewIgCaption("");
+                  toast("Instagram Reel added to homepage!");
+                  loadAll();
+                } catch (err: any) {
+                  toast(err.message, "error");
+                }
+              }}
+              className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-3"
+            >
+              <h3 className="font-serif-display text-2xl">Add Reel / Video URL</h3>
+              <p className="text-[11px] text-[#756e67]">
+                Paste any Reel or Post link from <code>@wardrobewins_3107</code> — renders immediately on the homepage with Meta&apos;s official video player.
+              </p>
+              <input
+                required
+                value={newIgUrl}
+                onChange={(e) => setNewIgUrl(e.target.value)}
+                placeholder="https://www.instagram.com/reel/SHORTCODE/"
+                className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-xs"
+              />
+              <input
+                value={newIgCaption}
+                onChange={(e) => setNewIgCaption(e.target.value)}
+                placeholder="Optional caption / outfit label"
+                className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-xs"
+              />
+              <button type="submit" className="w-full h-10 rounded-full bg-[#79152a] text-white text-xs uppercase tracking-wider">
+                Add to Homepage
+              </button>
+            </form>
+          </div>
+
+          {/* Saved Embeds */}
+          <div className="lg:col-span-7 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
+            <h3 className="font-serif-display text-2xl">Saved Instagram Reels &amp; Posts</h3>
+            {(igStatus?.saved_posts || []).length === 0 ? (
+              <div className="bg-[#f6f3ec] rounded-xl p-8 text-center text-xs text-[#756e67]">
+                No Reel URLs added yet. Paste a link on the left (e.g. from your Instagram app → Share → Copy link) to display real videos on the homepage!
+              </div>
+            ) : (
+              <div className="divide-y divide-[#f0ece5]">
+                {(igStatus.saved_posts || []).map((post: any) => (
+                  <div key={post.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <span className="px-2 py-0.5 rounded bg-[#f6f3ec] text-[#79152a] uppercase text-[9px] font-semibold mr-2">
+                        {post.media_type}
+                      </span>
+                      <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline truncate">
+                        {post.caption || post.shortcode}
+                      </a>
+                      <p className="text-[10px] text-[#9a8f84] truncate mt-0.5">{post.permalink}</p>
+                    </div>
+                    <button
+                      onClick={async () => {
+                        await apiFetch(`/admin/instagram/${post.id}`, { method: "DELETE" });
+                        toast("Removed Reel.");
+                        loadAll();
+                      }}
+                      className="text-[#9a8f84] hover:text-rose-700 shrink-0"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 7: REVIEWS & ENQUIRIES ==================== */}
+      {tab === "engagement" && (
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif-display text-2xl">Enquiries &amp; WhatsApp Leads</h2>
+              <span className="text-xs text-[#756e67]">{newsletterCount} newsletter subscribers</span>
+            </div>
+            <div className="divide-y divide-[#f0ece5] text-xs max-h-[500px] overflow-y-auto">
+              {enquiries.map((e) => (
+                <div key={e.id} className="py-3 space-y-1">
+                  <div className="flex justify-between gap-2">
+                    <strong>{e.name} <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#f6f3ec] text-[#45151d] ml-1">{e.enquiry_type}</span></strong>
+                    <select
+                      value={e.status}
+                      onChange={async (ev) => {
+                        await apiFetch(`/admin/enquiries/${e.id}`, { method: "PUT", body: JSON.stringify({ status: ev.target.value }) });
+                        loadAll();
+                      }}
+                      className="text-[10px] border rounded px-1.5 py-0.5 bg-white"
+                    >
+                      <option value="new">New</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="resolved">Resolved</option>
+                    </select>
+                  </div>
+                  <p className="text-[#756e67]">{e.contact}</p>
+                  <p className="text-[#2c2724]">{e.message}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
+            <h2 className="font-serif-display text-2xl">Customer Reviews</h2>
+            <div className="divide-y divide-[#f0ece5] text-xs max-h-[500px] overflow-y-auto">
+              {reviews.map((r) => (
+                <div key={r.id} className="py-3 flex justify-between gap-3">
+                  <div>
+                    <p><strong>{r.author_name}</strong> · {r.rating}★ on <em>{r.product_name}</em></p>
+                    <p className="text-[#5e574f] mt-0.5">{r.comment}</p>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      await apiFetch(`/admin/reviews/${r.id}`, { method: "PUT", body: JSON.stringify({ is_approved: !r.is_approved }) });
+                      loadAll();
+                    }}
+                    className={`h-7 px-2.5 rounded-full text-[10px] border shrink-0 ${r.is_approved ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-stone-100 text-stone-600"}`}
+                  >
+                    {r.is_approved ? "Published" : "Hidden"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB 8: LEGAL POLICIES CMS ==================== */}
+      {tab === "policies" && (
+        <div className="grid lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-4 space-y-2">
+            {policies.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setEditingPolicy(p)}
+                className={`w-full p-4 rounded-xl border text-left text-sm ${
+                  editingPolicy?.id === p.id ? "bg-[#45151d] text-white border-[#45151d]" : "bg-white border-[#e8e2d8]"
+                }`}
+              >
+                <p className="font-medium">{p.title}</p>
+                <p className={`text-[11px] ${editingPolicy?.id === p.id ? "text-white/70" : "text-[#756e67]"}`}>/policies/{p.slug}</p>
+              </button>
+            ))}
+          </div>
+          <div className="lg:col-span-8">
+            {editingPolicy ? (
+              <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
+                <input
+                  value={editingPolicy.title}
+                  onChange={(e) => setEditingPolicy({ ...editingPolicy, title: e.target.value })}
+                  className="w-full h-11 px-4 rounded-lg border border-[#ddd5ca] text-sm font-medium"
+                />
+                <textarea
+                  rows={14}
+                  value={editingPolicy.content_markdown}
+                  onChange={(e) => setEditingPolicy({ ...editingPolicy, content_markdown: e.target.value })}
+                  className="w-full p-4 rounded-lg border border-[#ddd5ca] text-xs font-mono"
+                />
+                <button
+                  onClick={async () => {
+                    await apiFetch(`/admin/policies/${editingPolicy.slug}`, {
+                      method: "PUT",
+                      body: JSON.stringify(editingPolicy),
+                    });
+                    toast("Policy updated!");
+                    loadAll();
+                  }}
+                  className="px-7 h-10 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider"
+                >
+                  Save Policy Page
+                </button>
+              </div>
+            ) : (
+              <div className="bg-[#f6f3ec] rounded-2xl p-12 text-center text-sm text-[#756e67]">
+                Select a legal policy page on the left to edit.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: ADD / EDIT PRODUCT ==================== */}
+      {editingProduct && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/50 overflow-y-auto">
+          <form onSubmit={saveProduct} className="bg-[#fbfaf7] rounded-2xl max-w-2xl w-full p-6 border border-[#e8e2d8] shadow-2xl space-y-4 my-8 max-h-[90vh] overflow-y-auto">
+            <h2 className="font-serif-display text-3xl">{editingProduct.id ? "Edit Product" : "Add Product"}</h2>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <input required placeholder="Product Name" value={editingProduct.name} onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input placeholder="SKU (auto if empty)" value={editingProduct.sku || ""} onChange={(e) => setEditingProduct({ ...editingProduct, sku: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <select value={editingProduct.category_id} onChange={(e) => setEditingProduct({ ...editingProduct, category_id: Number(e.target.value) })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm">
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <input placeholder="Collection Tag" value={editingProduct.collection_tag || ""} onChange={(e) => setEditingProduct({ ...editingProduct, collection_tag: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input type="number" required placeholder="Price (₹)" value={editingProduct.base_price} onChange={(e) => setEditingProduct({ ...editingProduct, base_price: Number(e.target.value) })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input type="number" placeholder="Compare At Price (₹)" value={editingProduct.compare_at_price || ""} onChange={(e) => setEditingProduct({ ...editingProduct, compare_at_price: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            </div>
+            <textarea rows={2} placeholder="Description" value={editingProduct.description || ""} onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })} className="w-full p-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            <div className="grid sm:grid-cols-2 gap-3">
+              <input placeholder="Fabric Details" value={editingProduct.fabric_details || ""} onChange={(e) => setEditingProduct({ ...editingProduct, fabric_details: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input placeholder="Care Instructions" value={editingProduct.care_instructions || ""} onChange={(e) => setEditingProduct({ ...editingProduct, care_instructions: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            </div>
+
+            {/* Flags */}
+            <div className="flex flex-wrap gap-4 text-xs">
+              {["is_new_arrival", "is_bestseller", "is_featured", "is_preorder"].map((flag) => (
+                <label key={flag} className="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={!!editingProduct[flag]} onChange={(e) => setEditingProduct({ ...editingProduct, [flag]: e.target.checked })} className="accent-[#79152a]" />
+                  {statusLabel(flag.replace("is_", ""))}
+                </label>
+              ))}
+            </div>
+            {editingProduct.is_preorder && (
+              <div className="grid grid-cols-2 gap-3">
+                <input placeholder="Est. Dispatch Date (e.g. 20 Jan 2027)" value={editingProduct.preorder_dispatch_date || ""} onChange={(e) => setEditingProduct({ ...editingProduct, preorder_dispatch_date: e.target.value })} className="h-10 px-3 rounded-lg bg-amber-50 border border-amber-300 text-sm" />
+                <input type="number" placeholder="Advance %" value={editingProduct.preorder_advance_percent || 50} onChange={(e) => setEditingProduct({ ...editingProduct, preorder_advance_percent: Number(e.target.value) })} className="h-10 px-3 rounded-lg bg-amber-50 border border-amber-300 text-sm" />
+              </div>
+            )}
+
+            {/* Media Upload */}
+            <div className="border-t border-[#e8e2d8] pt-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-wider text-[#756e67]">Images &amp; Videos</span>
+                <label className="cursor-pointer px-3 py-1.5 rounded-full border border-[#45151d] text-[10px] uppercase flex items-center gap-1">
+                  <Upload size={12} /> Upload Media
+                  <input type="file" accept="image/*,video/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleUploadFile(e.target.files[0])} />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(editingProduct.media || []).map((m: any, i: number) => (
+                  <div key={i} className="relative w-16 h-20 rounded-lg overflow-hidden border border-[#ddd5ca]">
+                    {m.type === "video" ? <div className="w-full h-full bg-black text-white text-[9px] flex items-center justify-center">VIDEO</div> : <img src={m.url} alt="" className="w-full h-full object-cover" />}
+                    <button type="button" onClick={() => setEditingProduct({ ...editingProduct, media: editingProduct.media.filter((_: any, idx: number) => idx !== i) })} className="absolute top-0.5 right-0.5 bg-black/70 text-white w-4 h-4 rounded-full text-[10px] flex items-center justify-center">×</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingProduct(null)} className="px-5 h-10 rounded-full border border-[#ddd5ca] text-xs">Cancel</button>
+              <button type="submit" className="px-7 h-10 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider">Save Product</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ==================== MODAL: LOG WHATSAPP ORDER ==================== */}
+      {waModalOpen && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/50">
+          <form onSubmit={createWaOrder} className="bg-[#fbfaf7] rounded-2xl max-w-lg w-full p-6 border border-[#e8e2d8] shadow-2xl space-y-3">
+            <h2 className="font-serif-display text-3xl text-[#247a5a]">Log WhatsApp Order</h2>
+            <p className="text-xs text-[#756e67]">Managed alongside website orders inside the same OMS.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <input required placeholder="Customer Name" value={waForm.customer_name} onChange={(e) => setWaForm({ ...waForm, customer_name: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input required placeholder="WhatsApp Phone" value={waForm.phone} onChange={(e) => setWaForm({ ...waForm, phone: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            </div>
+            <select
+              value={waForm.product_id}
+              onChange={(e) => {
+                const prod = products.find((p) => String(p.id) === e.target.value);
+                setWaForm({ ...waForm, product_id: e.target.value, unit_price: prod ? String(prod.base_price) : "", is_preorder: !!prod?.is_preorder });
+              }}
+              className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm"
+            >
+              <option value="">Select Product...</option>
+              {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatINR(p.base_price)})</option>)}
+            </select>
+            <div className="grid grid-cols-3 gap-2">
+              <input placeholder="Size" value={waForm.size} onChange={(e) => setWaForm({ ...waForm, size: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input type="number" placeholder="Price ₹" value={waForm.unit_price} onChange={(e) => setWaForm({ ...waForm, unit_price: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input type="number" placeholder="Paid ₹" value={waForm.amount_paid} onChange={(e) => setWaForm({ ...waForm, amount_paid: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            </div>
+            <textarea rows={2} placeholder="Order notes / address" value={waForm.notes} onChange={(e) => setWaForm({ ...waForm, notes: e.target.value })} className="w-full p-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setWaModalOpen(false)} className="px-5 h-10 rounded-full border border-[#ddd5ca] text-xs">Cancel</button>
+              <button type="submit" className="px-7 h-10 rounded-full bg-[#247a5a] text-white text-xs uppercase tracking-wider">Create WA Order</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
