@@ -1,0 +1,405 @@
+.boutique * {
+  box-sizing: border-box;
+}
+.boutique {
+  margin: 0;
+  background: #fffaf1;
+  color: #501422;
+  font:
+    16px/1.55 Jost,
+    Arial,
+    sans-serif;
+}
+.boutique a,
+.boutique button {
+  color: inherit;
+}
+.boutique a {
+  text-underline-offset: 5px;
+}
+.boutique button {
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 5px;
+}
+.boutique button:hover,
+.boutique a:hover {
+  opacity: 0.78;
+}
+.boutique aside,
+.boutique footer,
+.boutique .solid {
+  background: #501422;
+  color: #fff8e9;
+  text-align: center;
+}
+.boutique aside {
+  padding: 7px;
+  font-size: 13px;
+  letter-spacing: 0.8px;
+}
+.boutique header,
+.boutique nav,
+.boutique .tools,
+.boutique .brand,
+.boutique .controls,
+.boutique .row {
+  display: flex;
+  align-items: center;
+}
+.boutique header,
+.boutique .row {
+  justify-content: space-between;
+}
+.boutique header {
+  padding: 12px 6%;
+}
+.boutique header a,
+.boutique .cta,
+.boutique .solid {
+  text-decoration: none;
+}
+.boutique .brand {
+  font: small-caps 29px Georgia;
+  text-align: center;
+  gap: 10px;
+}
+.boutique .brand span {
+  width: 55px;
+  height: 61px;
+  background: url(/images/logo.png) center 8%/82px no-repeat;
+  mix-blend-mode: multiply;
+}
+.boutique small,
+.boutique .cta,
+.boutique .solid,
+.boutique #look {
+  font:
+    500 12px Jost,
+    Arial,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 2.5px;
+}
+.boutique .brand small {
+  display: block;
+  font-size: 10px;
+  color: #895a21;
+  letter-spacing: 4px;
+}
+.boutique nav {
+  gap: 3vw;
+}
+.boutique .tools {
+  gap: 16px;
+}
+.boutique svg {
+  width: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vertical-align: middle;
+}
+.boutique #bag {
+  position: relative;
+}
+.boutique b {
+  position: absolute;
+  right: -5px;
+  top: -2px;
+  border-radius: 50%;
+  background: #501422;
+  color: white;
+  font: 11px/17px Arial;
+  width: 17px;
+}
+.boutique .hero {
+  height: clamp(540px, 46vw, 780px);
+  position: relative;
+  isolation: isolate;
+  background: #370b15;
+  color: #fff8e9;
+  display: flex;
+  align-items: center;
+  padding-left: 9%;
+}
+.boutique #portrait,
+.boutique .hero:after {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 60%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  z-index: -2;
+}
+.boutique .hero:after {
+  content: "";
+  width: 100%;
+  background:
+    linear-gradient(90deg, #390b16 22%, #390b16 40%, transparent 66%),
+    linear-gradient(transparent 78%, #22060985);
+  z-index: -1;
+}
+.boutique h1,
+.boutique h2,
+.boutique h3 {
+  font:
+    500 6.9vw/0.96 "Cormorant Garamond",
+    Georgia;
+  margin: 24px 0 40px;
+}
+.boutique em,
+.boutique .intro small {
+  color: #efd296;
+}
+.boutique .cta,
+.boutique .solid {
+  display: inline-block;
+  padding: 17px 24px;
+  letter-spacing: 1.6px;
+}
+.boutique .cta {
+  background: #fff6e4;
+  color: #501422;
+}
+.boutique .controls,
+.boutique #look {
+  position: absolute;
+  bottom: 5%;
+}
+.boutique .controls {
+  gap: 14px;
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+.boutique .controls button {
+  font-size: 23px;
+}
+.boutique #look {
+  right: 6%;
+  border-bottom: 1px solid;
+}
+.boutique #shop,
+.boutique footer {
+  padding: 65px 6%;
+  text-align: center;
+}
+.boutique #shop small,
+.boutique #story small {
+  color: #895a21;
+}
+.boutique h2 {
+  font-size: clamp(42px, 4vw, 76px);
+  margin: 12px 0 26px;
+}
+.boutique #filters button {
+  margin: 0 1vw;
+  border-bottom: 1px solid transparent;
+}
+.boutique #filters [aria-pressed="true"] {
+  border-color: currentColor;
+}
+.boutique #grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 34px 2vw;
+  margin-top: 32px;
+}
+.boutique #grid button {
+  text-align: left;
+  padding: 0;
+}
+.boutique #grid img {
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+}
+.boutique h3 {
+  font-size: clamp(23px, 2vw, 34px);
+  line-height: 1.1;
+  margin: 10px 0;
+}
+.boutique #story {
+  display: flex;
+  align-items: center;
+  gap: 8%;
+  background: #f6ecdc;
+  padding: 5% 12%;
+}
+.boutique #story img {
+  width: 40%;
+  mix-blend-mode: multiply;
+}
+.boutique footer small {
+  display: block;
+  margin-top: 40px;
+}
+.boutique dialog {
+  border: none;
+  background: #fffaf1;
+  color: inherit;
+  width: min(94%, 510px);
+  padding: 32px;
+}
+.boutique dialog::backdrop {
+  background: #230411a8;
+}
+.boutique #close {
+  position: sticky;
+  float: right;
+  top: 0;
+  background: #fffaf1;
+  width: 42px;
+  font-size: 24px;
+}
+.boutique #panel img {
+  width: 100%;
+  height: 38vh;
+  object-fit: contain;
+}
+.boutique select,
+.boutique input {
+  padding: 13px;
+  font: inherit;
+  max-width: 100%;
+  margin: 14px 0;
+}
+.boutique .solid {
+  width: 100%;
+  margin: 12px 0;
+}
+.boutique .row {
+  border-bottom: 1px solid #dccbbb;
+  padding: 15px 0;
+  gap: 10px;
+}
+.boutique .row button {
+  font-size: 22px;
+}
+@media (max-width: 760px) {
+  .boutique header {
+    flex-wrap: wrap;
+    padding: 9px 4%;
+  }
+  .boutique .brand {
+    font-size: 21px;
+    gap: 4px;
+  }
+  .boutique .brand span {
+    width: 39px;
+    height: 44px;
+    background-size: 59px;
+  }
+  .boutique .tools {
+    gap: 5px;
+  }
+  .boutique nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-evenly;
+    font-size: 14px;
+    margin-top: 8px;
+  }
+  .boutique aside {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .boutique .hero {
+    height: 590px;
+    align-items: end;
+    padding: 0 6% 82px;
+  }
+  .boutique #portrait {
+    width: 100%;
+    object-position: 50% 15%;
+  }
+  .boutique .hero:after {
+    background: linear-gradient(transparent 27%, #30071255 45%, #300712ef 95%);
+  }
+  .boutique h1 {
+    font-size: clamp(54px, 14vw, 72px);
+    margin: 12px 0 24px;
+  }
+  .boutique .controls,
+  .boutique #look {
+    bottom: 18px;
+  }
+  .boutique #look {
+    bottom: 27px;
+    font-size: 10px;
+  }
+  .boutique .controls {
+    gap: 6px;
+  }
+  .boutique #grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 22px 12px;
+  }
+  .boutique #shop {
+    padding: 42px 4%;
+  }
+  .boutique #filters button {
+    font-size: 14px;
+    margin: 0;
+  }
+  .boutique #story {
+    display: block;
+    padding: 32px 7%;
+  }
+  .boutique footer a {
+    display: block;
+  }
+  .boutique dialog {
+    padding: 20px;
+  }
+}
+
+.boutique dialog {
+  margin: auto;
+  max-height: 92dvh;
+  overflow: auto;
+}
+.boutique select,
+.boutique input {
+  border: 1px solid #c7b69e;
+  background: #fffdf9;
+}
+.boutique p {
+  margin: 1em 0;
+}
+.boutique a:not(header a, .cta, .solid) {
+  text-decoration: underline;
+}
+.boutique .tools {
+  gap: 10px;
+}
+.boutique .tools a {
+  padding: 5px;
+}
+.boutique .solid:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.boutique .tools svg {
+  display: inline;
+}
+@media (max-width: 450px) {
+  .boutique .brand {
+    font-size: 18px;
+  }
+  .boutique .tools {
+    gap: 0;
+  }
+  .boutique .tools svg {
+    width: 20px;
+  }
+}
+@media (max-width: 360px) {
+  .boutique .brand span {
+    display: none;
+  }
+}

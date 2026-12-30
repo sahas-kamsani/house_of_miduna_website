@@ -20,7 +20,7 @@ _LOCK_SECONDS = 15 * 60
 
 
 def _login_key(identifier: str) -> str:
-    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "local").split(",")[0].strip()
+    ip = request.remote_addr or "local"
     return f"{ip}:{identifier.lower()}"[:320]
 
 
@@ -83,8 +83,10 @@ def register():
 
     if not email or "@" not in email:
         return jsonify({"error": "Please enter a valid email address."}), 400
-    if len(password) < 6:
-        return jsonify({"error": "Password must be at least 6 characters."}), 400
+    if email == current_app.config["ADMIN_EMAIL"]:
+        return jsonify(error="Use Google sign-in for this account."), 403
+    if len(password) < 10:
+        return jsonify({"error": "Password must be at least 10 characters."}), 400
     if not full_name:
         return jsonify({"error": "Full name is required."}), 400
     if User.query.filter_by(email=email).first():
@@ -107,8 +109,7 @@ def register():
         f"Namaste {user.full_name},\n\nWelcome to House of Midhuna — Dress Your Confidence. Your account is now active.",
     )
 
-    token = create_access_token(user)
-    return jsonify({"token": token, "user": user.to_dict()}), 201
+    return _signed_in(user), 201
 
 
 @auth_bp.post("/login")
@@ -127,6 +128,8 @@ def login():
     if not user and identifier:
         user = User.query.filter_by(phone=identifier).first()
 
+    if user and current_app.config["GOOGLE_ONLY_ADMIN"] and (user.role == "admin" or user.email == current_app.config["ADMIN_EMAIL"]):
+        return jsonify(error="Use Google sign-in for this account."), 403
     if not user or not verify_password(user.password_hash, password):
         remaining = _record_fail(key)
         msg = "Invalid email/phone or password."
@@ -137,8 +140,7 @@ def login():
         return jsonify({"error": "This account is deactivated."}), 403
 
     _clear_fail(key)
-    token = create_access_token(user)
-    return jsonify({"token": token, "user": user.to_dict()})
+    return _signed_in(user)
 
 
 @auth_bp.post("/change-password")
@@ -148,76 +150,97 @@ def change_password():
     current_pw = data.get("current_password") or ""
     new_pw = data.get("new_password") or ""
     user = g.current_user
+    if user.google_subject:
+        return jsonify(error="Manage sign-in through Google."), 403
     if not verify_password(user.password_hash, current_pw):
         return jsonify({"error": "Current password is incorrect."}), 400
     if user.role == "admin" and not _is_strong_password(new_pw):
         return jsonify({"error": "Admin password must be 10+ chars with uppercase, lowercase, number, and symbol."}), 400
-    if len(new_pw) < 6:
-        return jsonify({"error": "New password must be at least 6 characters."}), 400
+    if len(new_pw) < 10:
+        return jsonify({"error": "New password must be at least 10 characters."}), 400
 
+    user.session_version += 1
     user.password_hash = hash_password(new_pw)
     db.session.commit()
     return jsonify({"updated": True, "message": "Password updated successfully."})
 
 
+def _signed_in(user, method="password", **extra):
+    token = create_access_token(user, method)
+    payload = {"user": user.to_dict(), **extra}
+    if not current_app.config["COOKIE_AUTH"]:
+        return jsonify(**payload, token=token)
+    response = jsonify(payload)
+    response.set_cookie(
+        "hom_token", token, httponly=True, secure=current_app.config["FLASK_ENV"] == "production",
+        samesite="Lax", path="/api", max_age=3600 if user.role == "admin" else current_app.config["JWT_EXP_HOURS"] * 3600,
+    )
+    return response
+
+
+@auth_bp.post("/logout")
+@auth_required
+def logout():
+    g.current_user.session_version += 1
+    db.session.commit()
+    response = jsonify(signed_out=True)
+    response.delete_cookie("hom_token", path="/api")
+    return response
+
+
 @auth_bp.post("/google")
 def google_sign_in():
-    """Verifies a Google Identity Services ID token and signs in / registers the customer."""
-    import requests as http_requests
+    from google.auth.transport.requests import Request
+    from google.oauth2.id_token import verify_oauth2_token
+    from secrets import compare_digest
 
-    client_id = current_app.config.get("GOOGLE_CLIENT_ID", "").strip()
+    client_id = current_app.config["GOOGLE_CLIENT_ID"]
     if not client_id:
-        return jsonify({"error": "Google Sign-In is not configured yet (set GOOGLE_CLIENT_ID in backend/.env)."}), 503
-
+        return jsonify(error="Google Sign-In is not configured."), 503
     data = request.get_json(silent=True) or {}
-    id_token = (data.get("credential") or data.get("id_token") or "").strip()
-    if not id_token:
-        return jsonify({"error": "Missing Google credential token."}), 400
-
+    credential = data.get("credential")
+    if not isinstance(credential, str) or not credential:
+        return jsonify(error="Missing Google credential."), 400
     try:
-        res = http_requests.get(
-            "https://oauth2.googleapis.com/tokeninfo",
-            params={"id_token": id_token},
-            timeout=8,
-        )
-        info = res.json()
+        info = verify_oauth2_token(credential, Request(), audience=client_id)
+    except ValueError:
+        return jsonify(error="Invalid Google sign-in."), 401
     except Exception:
-        return jsonify({"error": "Could not verify Google token."}), 502
-
-    if not res.ok or info.get("aud") != client_id:
-        return jsonify({"error": "Invalid Google sign-in token."}), 401
-    if str(info.get("email_verified")).lower() != "true":
-        return jsonify({"error": "Google email address is not verified."}), 401
+        return jsonify(error="Google verification unavailable. Please try again."), 503
 
     email = (info.get("email") or "").strip().lower()
-    full_name = (info.get("name") or email.split("@")[0].title()).strip()
-    if not email:
-        return jsonify({"error": "Google account did not return an email."}), 400
+    subject = info.get("sub")
+    if not email or info.get("email_verified") is not True or not subject or info.get("aud") != client_id:
+        return jsonify(error="A verified Google identity is required."), 401
 
-    user = User.query.filter_by(email=email).first()
-    created = False
-    if not user:
-        user = User(
-            email=email,
-            full_name=full_name,
-            password_hash=hash_password(generate_magic_token()[0]),
-            role="customer",
-        )
+    owner = email == current_app.config["ADMIN_EMAIL"]
+    user = User.query.filter_by(email=email).with_for_update().first()
+    linked = User.query.filter_by(google_subject=subject).first()
+    if (linked and linked != user) or (user and user.google_subject and user.google_subject != subject):
+        return jsonify(error="This account is linked to a different identity."), 403
+    if user and (not user.is_active or (user.role == "admin" and not owner)):
+        return jsonify(error="Access denied."), 403
+    if owner and (not user or not user.google_subject):
+        # Hostinger mail may use a non-Workspace Google account. Confirm server ownership once.
+        expected = current_app.config["OWNER_ENROLLMENT_CODE"]
+        supplied = str(data.get("enrollment_code", ""))
+        if len(expected) < 32 or not compare_digest(supplied.encode(), expected.encode()):
+            return jsonify(error="First owner sign-in requires the server enrollment code.", enrollment_required=True), 403
+    if user and not user.google_subject and not owner:
+        return jsonify(error="This address already has a password account. Sign in with your password."), 409
+
+    created = not user
+    if created:
+        user = User(email=email, full_name=(info.get("name") or email.split("@")[0])[:160],
+                    password_hash=hash_password(generate_magic_token()[0]), role="customer")
         db.session.add(user)
-        db.session.commit()
-        created = True
-        send_notification(
-            "email",
-            user.email,
-            "Welcome to House of Midhuna",
-            f"Namaste {user.full_name},\n\nYour account was created via Google Sign-In. Welcome to House of Midhuna!",
-        )
-
-    if not user.is_active:
-        return jsonify({"error": "This account is deactivated."}), 403
-
-    token = create_access_token(user)
-    return jsonify({"token": token, "user": user.to_dict(), "created": created})
+    user.google_subject = subject
+    if owner:
+        user.role = "admin"
+        user.magic_token = None
+        user.session_version = (user.session_version or 0) + 1
+    db.session.commit()
+    return _signed_in(user, "google", created=created)
 
 
 @auth_bp.post("/magic-link/request")
@@ -229,7 +252,11 @@ def request_magic_link():
     if not email or "@" not in email:
         return jsonify({"error": "Please enter a valid email address."}), 400
 
+    if not current_app.config.get("SMTP_HOST"):
+        return jsonify(error="Email links are unavailable. Use password or Google sign-in."), 503
     user = User.query.filter_by(email=email).first()
+    if email == current_app.config["ADMIN_EMAIL"] or (user and (user.google_subject or user.role == "admin" or not user.is_active)):
+        return jsonify(error="Use Google sign-in for this account."), 403
     if not user:
         user = User(
             email=email,
@@ -245,21 +272,19 @@ def request_magic_link():
     db.session.commit()
 
     link = f"{current_app.config['FRONTEND_URL']}/account?magic_token={token}"
-    send_notification(
+    delivery = send_notification(
         "email",
         user.email,
         "Your House of Midhuna Sign-In Link",
         f"Click to sign in (valid for 20 minutes):\n{link}",
     )
 
+    if delivery.status != "sent":
+        return jsonify(error="Could not deliver the sign-in link. Please try again later."), 503
     resp = {
         "message": "Sign-in magic link sent to your email address.",
         "email": user.email,
     }
-    # In dev/demo mode (no SMTP configured), return preview link so user can test immediately
-    if not current_app.config.get("SMTP_HOST"):
-        resp["demo_magic_token"] = token
-        resp["demo_magic_link"] = link
     return jsonify(resp)
 
 
@@ -270,8 +295,8 @@ def verify_magic_link():
     if not token:
         return jsonify({"error": "Magic token is required."}), 400
 
-    user = User.query.filter_by(magic_token=token).first()
-    if not user or not user.magic_token_expires_at:
+    user = User.query.filter_by(magic_token=token).with_for_update().first()
+    if not user or not user.is_active or user.role != "customer" or user.google_subject or user.email == current_app.config["ADMIN_EMAIL"] or not user.magic_token_expires_at:
         return jsonify({"error": "Invalid or expired sign-in link."}), 401
 
     exp = user.magic_token_expires_at
@@ -284,8 +309,7 @@ def verify_magic_link():
     user.magic_token_expires_at = None
     db.session.commit()
 
-    jwt_token = create_access_token(user)
-    return jsonify({"token": jwt_token, "user": user.to_dict()})
+    return _signed_in(user, "email")
 
 
 @auth_bp.get("/me")
@@ -294,7 +318,7 @@ def me():
     user = g.current_user
     orders = (
         Order.query.filter(
-            (Order.user_id == user.id) | (Order.guest_email == user.email)
+            Order.user_id == user.id
         )
         .order_by(Order.created_at.desc())
         .all()

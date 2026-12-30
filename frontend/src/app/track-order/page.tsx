@@ -10,19 +10,19 @@ import type { Order } from "@/lib/types";
 
 function TrackOrderContent() {
   const params = useSearchParams();
-  const { toast } = useApp();
+  const { toast, user, authLoading } = useApp();
   const [orderNumber, setOrderNumber] = useState(params.get("order") || "");
-  const [contact, setContact] = useState("");
+
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const lookup = async (ordNo: string, contactVal: string) => {
+  const lookup = async (ordNo: string) => {
     setError("");
     setLoading(true);
     try {
       const qs = new URLSearchParams({ order_number: ordNo.trim() });
-      if (contactVal.trim()) qs.set("contact", contactVal.trim());
+
       const res = await apiFetch<{ order: Order }>(`/orders/track?${qs.toString()}`);
       setOrder(res.order);
     } catch (err: any) {
@@ -35,21 +35,16 @@ function TrackOrderContent() {
 
   useEffect(() => {
     const initial = params.get("order");
-    if (initial) lookup(initial, "");
-  }, [params]);
+    if (initial && user) lookup(initial);
+  }, [params,user]);
 
   const handleCancel = async () => {
     if (!order) return;
-    let verifyContact = contact.trim();
-    if (!verifyContact) {
-      verifyContact = prompt("Enter the email or phone number used on this order to confirm cancellation:") || "";
-      if (!verifyContact.trim()) return;
-    }
     if (!confirm("Are you sure you want to cancel this order?")) return;
     try {
       const res = await apiFetch<{ order: Order }>(`/orders/${order.order_number}/cancel`, {
         method: "POST",
-        body: JSON.stringify({ reason: "Cancelled by customer via Track Order", contact: verifyContact.trim() }),
+        body: JSON.stringify({ reason: "Cancelled by customer via Track Order" }),
       });
       setOrder(res.order);
       toast("Order cancelled & inventory updated.");
@@ -69,14 +64,14 @@ function TrackOrderContent() {
         <p className="text-[10px] uppercase tracking-[2.6px] text-[#756e67] mb-2">Live Status</p>
         <h1 className="font-serif-display text-4xl sm:text-5xl">Track Your Order</h1>
         <p className="text-xs text-[#756e67] mt-2">
-          Try sample order <strong>HOM-2026-1002</strong> or <strong>HOM-2026-1003</strong> (Pre-order).
+          {authLoading?"Checking your account…":user?"Enter the order number in your confirmation.":<a href="/account" className="underline">Sign in to view your orders</a>}
         </p>
       </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          lookup(orderNumber, contact);
+          lookup(orderNumber);
         }}
         className="bg-white border border-[#e8e2d8] rounded-2xl p-6 grid sm:grid-cols-12 gap-3 shadow-sm"
       >
@@ -85,17 +80,11 @@ function TrackOrderContent() {
           value={orderNumber}
           onChange={(e) => setOrderNumber(e.target.value.toUpperCase())}
           placeholder="Order Number (e.g. HOM-2026-1001)"
-          className="sm:col-span-5 h-11 px-4 rounded-full border border-[#ddd5ca] text-xs uppercase"
-        />
-        <input
-          value={contact}
-          onChange={(e) => setContact(e.target.value)}
-          placeholder="Email or Phone (optional)"
-          className="sm:col-span-4 h-11 px-4 rounded-full border border-[#ddd5ca] text-xs"
+          className="sm:col-span-9 h-11 px-4 rounded-full border border-[#ddd5ca] text-xs uppercase"
         />
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !user}
           className="sm:col-span-3 h-11 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-widest flex items-center justify-center gap-1.5"
         >
           <Search size={13} /> {loading ? "..." : "Track"}

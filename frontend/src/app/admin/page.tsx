@@ -39,7 +39,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { apiFetch, getToken } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { useApp } from "@/lib/context";
 import { formatDate, formatINR, statusBadgeClass, statusLabel } from "@/lib/format";
 import type {
@@ -73,14 +73,11 @@ type AdminTab =
 const CHART_COLORS = ["#79152a", "#c79a52", "#45151d", "#247a5a", "#a85a63", "#8b7c6d"];
 
 export default function AdminDashboardPage() {
-  const { user, authLoading, loginWithToken, toast } = useApp();
+  const { user, authLoading, logout, toast } = useApp();
   const [tab, setTab] = useState<AdminTab>("overview");
   const [loading, setLoading] = useState(false);
 
-  // Admin Login fallback if not signed in as admin
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-
+  const [customerSearch,setCustomerSearch] = useState("");
   // Dashboard data
   const [overview, setOverview] = useState<any>(null);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -101,10 +98,10 @@ export default function AdminDashboardPage() {
   const [customSizeInput, setCustomSizeInput] = useState("");
   const [variantColor, setVariantColor] = useState("Wine");
   const [variantHex, setVariantHex] = useState("#79152a");
-  const [bulkStock, setBulkStock] = useState("10");
+  const [bulkStock, setBulkStock] = useState("0");
   const [mediaAssets, setMediaAssets] = useState<any[]>([]);
   const [securityStatus, setSecurityStatus] = useState<any>(null);
-  const [pwForm, setPwForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
+
 
   // Inventory & Order Notification state
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
@@ -192,24 +189,6 @@ export default function AdminDashboardPage() {
     loadAll();
   }, [loadAll]);
 
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await apiFetch<{ token: string; user: any }>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      });
-      if (res.user.role !== "admin") {
-        toast("This account does not have admin privileges.", "error");
-        return;
-      }
-      loginWithToken(res.token, res.user);
-      toast("Signed in to Admin Console");
-    } catch (err: any) {
-      toast(err.message, "error");
-    }
-  };
-
   const handleUploadFile = async (file: File) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -252,9 +231,9 @@ export default function AdminDashboardPage() {
   };
 
   const deleteProduct = async (id: number) => {
-    if (!confirm("Delete this product permanently?")) return;
+    if (!confirm("Archive this product? Existing orders will be kept.")) return;
     await apiFetch(`/admin/products/${id}`, { method: "DELETE" });
-    toast("Product removed.");
+    toast("Product archived.");
     loadAll();
   };
 
@@ -387,10 +366,7 @@ export default function AdminDashboardPage() {
   };
 
   const downloadAuthenticated = async (endpoint: string, filename: string) => {
-    const token = getToken();
-    const res = await fetch(`/api${endpoint}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await fetch(`/api${endpoint}`);
     if (!res.ok) {
       toast("Download failed", "error");
       return;
@@ -409,21 +385,13 @@ export default function AdminDashboardPage() {
   if (!user || user.role !== "admin") {
     return (
       <div className="max-w-md mx-auto px-6 py-20">
-        <form onSubmit={handleAdminLogin} className="bg-white border border-[#e8e2d8] rounded-3xl p-8 space-y-4 luxury-shadow">
-          <div className="text-center mb-2">
-            <img src="/images/logo.png" alt="" className="h-14 mx-auto mb-2 object-contain" />
-            <h1 className="font-serif-display text-3xl text-[#2c2724]">Admin Console</h1>
-            <p className="text-xs text-[#756e67]">House of Midhuna Management Dashboard</p>
-          </div>
-          <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="Admin Email" className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
-          <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Admin Password" className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
-          <button type="submit" className="w-full h-11 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.6px] hover:bg-[#79152a]">
-            Sign In to Admin
-          </button>
-          <p className="text-[11px] text-[#756e67] text-center pt-2 border-t border-[#e8e2d8] flex items-center justify-center gap-1.5">
-            <Lock size={12} className="text-[#79152a]" /> Restricted access · Protected by brute-force lockout (5 attempts).
-          </p>
-        </form>
+        <section className="bg-white rounded-3xl border p-8 space-y-5 text-center">
+          <Lock className="mx-auto text-[#79152a]"/>
+          <h1 className="font-serif-display text-3xl">Store administration</h1>
+          <p>{user ? "This account does not have store access." : "Use the authorised Google account to manage this store."}</p>
+          {user ? <button type="button" onClick={logout}>Sign out</button> :
+          <Link className="block bg-[#45151d] p-3 text-white rounded-full" href="/account?next=admin">Go to sign in</Link>}
+        </section>
       </div>
     );
   }
@@ -453,10 +421,10 @@ export default function AdminDashboardPage() {
             <Download size={13} /> Orders CSV
           </button>
           <button
-            onClick={() => downloadAuthenticated("/admin/backup/db", "house-of-midhuna-backup.db")}
+            onClick={() => securityStatus?.integrations?.database === "postgresql" ? toast("Run deploy/backup.sh on the VPS to back up PostgreSQL and media.", "info") : downloadAuthenticated("/admin/backup/db", "house-of-midhuna-backup.db")}
             className="h-9 px-4 rounded-full border border-[#ddd5ca] bg-white text-[11px] flex items-center gap-1.5 hover:border-[#45151d]"
           >
-            <Database size={13} /> DB Backup
+            <Database size={13} /> {securityStatus?.integrations?.database === "postgresql" ? "Backup instructions" : "DB Backup"}
           </button>
           <button
             onClick={loadAll}
@@ -975,9 +943,9 @@ export default function AdminDashboardPage() {
                   custom_badges: [],
                   media: [],
                   variants: [
-                    { size: "S", color: "Wine", color_hex: "#79152a", stock_qty: 8 },
-                    { size: "M", color: "Wine", color_hex: "#79152a", stock_qty: 10 },
-                    { size: "L", color: "Wine", color_hex: "#79152a", stock_qty: 6 },
+                    { size: "S", color: "Wine", color_hex: "#79152a", stock_qty: 0 },
+                    { size: "M", color: "Wine", color_hex: "#79152a", stock_qty: 0 },
+                    { size: "L", color: "Wine", color_hex: "#79152a", stock_qty: 0 },
                   ],
                 })
               }
@@ -1003,8 +971,8 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                   <div className="flex gap-2 mt-3">
-                    <button onClick={() => setEditingProduct(p)} className="px-3 py-1 rounded-full border border-[#45151d] text-[10px] uppercase tracking-wider">Edit</button>
-                    <button onClick={() => deleteProduct(p.id)} className="px-3 py-1 rounded-full border border-rose-300 text-rose-700 text-[10px] uppercase tracking-wider">Delete</button>
+                    <button onClick={() => setEditingProduct({...p, variants:p.variants?.map((v:any)=>({...v, original_stock:v.stock_qty}))})} className="px-3 py-1 rounded-full border border-[#45151d] text-[10px] uppercase tracking-wider">Edit</button>
+                    <button onClick={() => deleteProduct(p.id)} className="px-3 py-1 rounded-full border border-rose-300 text-rose-700 text-[10px] uppercase tracking-wider">Archive</button>
                   </div>
                 </div>
               </div>
@@ -1084,6 +1052,7 @@ export default function AdminDashboardPage() {
       {/* ==================== TAB 5: CUSTOMERS ==================== */}
       {tab === "customers" && (
         <div className="bg-white border border-[#e8e2d8] rounded-2xl overflow-x-auto">
+          <input type="search" value={customerSearch} onChange={e=>setCustomerSearch(e.target.value)} className="m-3 border p-3 rounded-lg w-72" placeholder="Search name, phone, email or order" />
           <table className="w-full text-xs text-left">
             <thead className="bg-[#f6f3ec] text-[10px] uppercase tracking-wider text-[#756e67]">
               <tr>
@@ -1092,11 +1061,11 @@ export default function AdminDashboardPage() {
                 <th className="p-3.5">Phone</th>
                 <th className="p-3.5">Orders</th>
                 <th className="p-3.5">Total Spend</th>
-                <th className="p-3.5">Joined</th>
+                <th className="p-3.5">Joined</th><th className="p-3.5">Customer record</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f0ece5]">
-              {customers.map((c) => (
+              {customers.filter(c=>[c.full_name,c.email,c.phone,...c.history.map((o:any)=>o.number)].join(" ").toLowerCase().includes(customerSearch.trim().toLowerCase())).map((c) => (
                 <tr key={c.id}>
                   <td className="p-3.5 font-medium">{c.full_name}</td>
                   <td className="p-3.5">{c.email}</td>
@@ -1104,6 +1073,24 @@ export default function AdminDashboardPage() {
                   <td className="p-3.5">{c.order_count}</td>
                   <td className="p-3.5 font-semibold text-[#45151d]">{formatINR(c.total_spend)}</td>
                   <td className="p-3.5 text-[#756e67]">{formatDate(c.created_at)}</td>
+                  <td className="p-3.5"><details>
+                    <summary className="cursor-pointer underline">{c.is_active?"Manage":"Suspended"}</summary>
+                    {c.history.map((o:any)=><p key={o.number} className="py-1">{o.number} · {statusLabel(o.status)} · {formatINR(o.total)}</p>)}
+                    <form className="grid gap-2 mt-3 min-w-52" onSubmit={async e=>{
+                      e.preventDefault();
+                      const fd=new FormData(e.currentTarget);
+                      const active=fd.has("active");
+                      if(!active && c.is_active && !confirm("Suspend this customer and sign them out?"))return;
+                      try{
+                        await apiFetch("/admin/customers/"+c.id,{method:"PUT",body:JSON.stringify({crm_notes:fd.get("notes"),is_active:active})});
+                        toast("Customer saved"); await loadAll();
+                      }catch(err:any){toast(err.message,"error")}
+                    }}>
+                    <textarea name="notes" maxLength={3000} className="p-2 border rounded" placeholder="Private staff notes" defaultValue={c.crm_notes}/>
+                    <label><input name="active" type="checkbox" defaultChecked={c.is_active}/> Active account</label>
+                    <button className="bg-[#45151d] text-white p-2 rounded">Save customer</button>
+                    </form>
+                  </details></td>
                 </tr>
               ))}
             </tbody>
@@ -1244,7 +1231,7 @@ export default function AdminDashboardPage() {
                   });
                   setNewIgUrl("");
                   setNewIgCaption("");
-                  toast("Instagram Reel added to homepage!");
+                  toast("Instagram Reel saved!");
                   loadAll();
                 } catch (err: any) {
                   toast(err.message, "error");
@@ -1254,7 +1241,7 @@ export default function AdminDashboardPage() {
             >
               <h3 className="font-serif-display text-2xl">Add Reel / Video URL</h3>
               <p className="text-[11px] text-[#756e67]">
-                Paste any Reel or Post link from <code>@wardrobewins_3107</code> — renders immediately on the homepage with Meta&apos;s official video player.
+                Paste any Reel or Post link from <code>@wardrobewins_3107</code> to save it in the media feed.
               </p>
               <input
                 required
@@ -1280,7 +1267,7 @@ export default function AdminDashboardPage() {
             <h3 className="font-serif-display text-2xl">Saved Instagram Reels &amp; Posts</h3>
             {(igStatus?.saved_posts || []).length === 0 ? (
               <div className="bg-[#f6f3ec] rounded-xl p-8 text-center text-xs text-[#756e67]">
-                No Reel URLs added yet. Paste a link on the left (e.g. from your Instagram app → Share → Copy link) to display real videos on the homepage!
+                No Reel URLs added yet. Paste a link on the left (e.g. from your Instagram app → Share → Copy link) to save it in the feed.
               </div>
             ) : (
               <div className="divide-y divide-[#f0ece5]">
@@ -1351,19 +1338,10 @@ export default function AdminDashboardPage() {
               ["hero_eyebrow", "Hero Eyebrow"],
               ["hero_line1", "Hero Heading Line 1"],
               ["hero_highlight", "Hero Heading Highlight (Wine Italic)"],
-              ["hero_sub", "Hero Sub-Tagline"],
               ["hero_cta1", "Hero Primary Button Text"],
               ["hero_cta2", "Hero Secondary Button Text"],
-              ["hero_stat1_value", "Trust Metric 1 Value"],
-              ["hero_stat1_label", "Trust Metric 1 Label"],
-              ["hero_stat2_value", "Trust Metric 2 Value"],
-              ["hero_stat2_label", "Trust Metric 2 Label"],
-              ["hero_stat3_value", "Trust Metric 3 Value"],
-              ["hero_stat3_label", "Trust Metric 3 Label"],
               ["hero_image", "Hero Emblem / Banner Image URL"],
-              ["announcement_text", "Top Bar Announcement"],
-              ["cta_eyebrow", "Bottom Banner Eyebrow"],
-              ["cta_title", "Bottom Banner Heading"],
+              ["announcement_text", "Top Bar Announcement (use {threshold} for free delivery amount)"],
               ["whatsapp_number", "WhatsApp Number (91...)"],
               ["support_email", "Support Email"],
               ["order_prefix", "Order ID Prefix (e.g. HOM)"],
@@ -1376,8 +1354,6 @@ export default function AdminDashboardPage() {
               ["store_address", "Store / Packing Slip Address"],
               ["instagram_handle", "Instagram Handle (without @)"],
               ["youtube_url", "YouTube Channel URL"],
-              ["seo_title", "Default SEO Title"],
-              ["seo_description", "Default SEO Meta Description"],
               ["badge_new_label", "Product Tag: New Label"],
               ["badge_bestseller_label", "Product Tag: Bestseller Label"],
               ["badge_preorder_label", "Product Tag: Pre-Order Label"],
@@ -1401,36 +1377,6 @@ export default function AdminDashboardPage() {
               />
               Show discount percentage tag (e.g. <strong>-17%</strong>) globally on product cards with Compare-At price
             </label>
-            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
-              Hero Lead Description
-              <textarea
-                rows={2}
-                value={contentForm.hero_lead ?? ""}
-                onChange={(e) => setContentForm({ ...contentForm, hero_lead: e.target.value })}
-                className="mt-1 w-full p-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
-              />
-            </label>
-            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
-              Bottom Banner Description
-              <input
-                value={contentForm.cta_lead ?? ""}
-                onChange={(e) => setContentForm({ ...contentForm, cta_lead: e.target.value })}
-                className="mt-1 w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
-              />
-            </label>
-            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
-              Scrolling Marquee Items (comma-separated)
-              <input
-                value={Array.isArray(contentForm.marquee_items) ? contentForm.marquee_items.join(", ") : ""}
-                onChange={(e) =>
-                  setContentForm({
-                    ...contentForm,
-                    marquee_items: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-                  })
-                }
-                className="mt-1 w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
-              />
-            </label>
           </div>
         </div>
       )}
@@ -1443,7 +1389,7 @@ export default function AdminDashboardPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e8e2d8] pb-4">
               <div>
                 <h2 className="font-serif-display text-3xl text-[#2c2724]">Storefront Brand &amp; Section Assets</h2>
-                <p className="text-xs text-[#756e67]">Upload a new photo or video directly to replace the Logo, Hero Emblem, Category Cards, Lookbook Tiles, or YouTube art.</p>
+                <p className="text-xs text-[#756e67]">Upload your logo or a new image for the first featured product.</p>
               </div>
               <button
                 type="button"
@@ -1460,16 +1406,6 @@ export default function AdminDashboardPage() {
               {[
                 ["logo_url", "Header & Footer Logo"],
                 ["hero_image", "Hero Emblem / Banner Image"],
-                ["cat1_image", "Category Card 01 (Sarees / Ethnic)"],
-                ["cat2_image", "Category Card 02 (Dresses)"],
-                ["cat3_image", "Category Card 03 (Frocks)"],
-                ["cat4_image", "Category Card 04 (Pre-Order)"],
-                ["lookbook1_image", "Lookbook Tile 01"],
-                ["lookbook2_image", "Lookbook Tile 02"],
-                ["lookbook3_image", "Lookbook Tile 03"],
-                ["lookbook4_image", "Lookbook Tile 04"],
-                ["yt_avatar_image", "YouTube Channel Avatar"],
-                ["yt_thumb_image", "YouTube Featured Thumbnail"],
               ].map(([key, label]) => (
                 <div key={key} className="border border-[#e8e2d8] rounded-xl p-3.5 bg-[#fbfaf7] space-y-2.5">
                   <div className="flex items-center gap-3">
@@ -1593,54 +1529,22 @@ export default function AdminDashboardPage() {
       {/* ==================== TAB: STRICT SECURITY & ACCESS ==================== */}
       {tab === "security" && (
         <div className="grid lg:grid-cols-12 gap-6">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (pwForm.new_password !== pwForm.confirm_password) {
-                toast("New passwords do not match.", "error");
-                return;
-              }
-              try {
-                await apiFetch("/auth/change-password", {
-                  method: "POST",
-                  body: JSON.stringify({
-                    current_password: pwForm.current_password,
-                    new_password: pwForm.new_password,
-                  }),
-                });
-                setPwForm({ current_password: "", new_password: "", confirm_password: "" });
-                toast("Admin password updated securely!");
-              } catch (err: any) {
-                toast(err.message, "error");
-              }
-            }}
-            className="lg:col-span-6 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4"
-          >
-            <h2 className="font-serif-display text-3xl flex items-center gap-2">
-              <Lock size={20} className="text-[#79152a]" /> Change Admin Password
-            </h2>
-            <p className="text-xs text-[#756e67]">
-              Strict policy: minimum <strong>10 characters</strong> with uppercase, lowercase, number, and symbol.
-            </p>
-            <input type="password" required placeholder="Current Password" value={pwForm.current_password} onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
-            <input type="password" required placeholder="New Strong Password" value={pwForm.new_password} onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
-            <input type="password" required placeholder="Confirm New Password" value={pwForm.confirm_password} onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
-            <button type="submit" className="w-full h-11 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-widest hover:bg-[#79152a]">
-              Update Admin Password
-            </button>
-          </form>
-
+          <div className="lg:col-span-6 bg-white border rounded-2xl p-6">
+            <h2 className="font-serif-display text-3xl">Owner access</h2>
+            <p className="my-4">Signed in with Google as {user.email}. Admin sessions expire after one hour.</p>
+            <button className="underline" onClick={logout}>Sign out of all sessions</button>
+          </div>
           <div className="lg:col-span-6 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
             <h2 className="font-serif-display text-3xl flex items-center gap-2">
               <ShieldCheck size={20} className="text-emerald-700" /> Access &amp; Security Posture
             </h2>
             <ul className="divide-y divide-[#f0ece5] text-xs">
-              <li className="py-2.5 flex justify-between"><span>Admin Protection</span><strong className="text-emerald-700">Strict JWT + Role Check</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Admin Protection</span><strong className="text-emerald-700">Google identity + owner check</strong></li>
               <li className="py-2.5 flex justify-between"><span>Brute-Force Protection</span><strong>{securityStatus?.brute_force_lockout || "5 attempts → 15m lock"}</strong></li>
               <li className="py-2.5 flex justify-between"><span>Upload Endpoint Guard</span><strong className="text-emerald-700">Admin-only + Safe Paths</strong></li>
               <li className="py-2.5 flex justify-between"><span>Database</span><strong>{securityStatus?.integrations?.database || "sqlite_local"}</strong></li>
-              <li className="py-2.5 flex justify-between"><span>Razorpay Live</span><strong>{securityStatus?.integrations?.razorpay_live ? "Connected" : "Test Mode"}</strong></li>
-              <li className="py-2.5 flex justify-between"><span>Shiprocket Live</span><strong>{securityStatus?.integrations?.shiprocket_live ? "Connected" : "Simulated"}</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Razorpay Live</span><strong>{securityStatus?.integrations?.razorpay_live ? "Connected" : "Unavailable"}</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Shiprocket Live</span><strong>{securityStatus?.integrations?.shiprocket_live ? "Connected" : "Zone rates"}</strong></li>
               <li className="py-2.5 flex justify-between"><span>Instagram Graph API</span><strong>{securityStatus?.integrations?.instagram_api_live ? "Live" : "Preview / Embeds"}</strong></li>
             </ul>
           </div>
@@ -1910,7 +1814,7 @@ export default function AdminDashboardPage() {
                       onClick={() => {
                         const next = exists
                           ? currentVars.filter((v: any) => !(v.size === sz && v.color === variantColor))
-                          : [...currentVars, { size: sz, color: variantColor, color_hex: variantHex, stock_qty: Number(bulkStock) || 10, price_override: null }];
+                          : [...currentVars, { size: sz, color: variantColor, color_hex: variantHex, stock_qty: Number(bulkStock) || 0, price_override: null }];
                         setEditingProduct({ ...editingProduct, variants: next });
                       }}
                       className={`px-3 py-1 rounded-full text-[11px] border transition-colors ${
@@ -1937,7 +1841,7 @@ export default function AdminDashboardPage() {
                         ...editingProduct,
                         variants: [
                           ...(editingProduct.variants || []),
-                          { size: cs, color: variantColor, color_hex: variantHex, stock_qty: Number(bulkStock) || 10, price_override: null },
+                          { size: cs, color: variantColor, color_hex: variantHex, stock_qty: Number(bulkStock) || 0, price_override: null },
                         ],
                       });
                       setCustomSizeInput("");

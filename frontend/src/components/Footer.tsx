@@ -76,10 +76,10 @@ export default function Footer() {
         <div>
           <h3 className="text-[10px] uppercase tracking-[1.8px] text-[#c79a52] mb-4">Shop</h3>
           <ul className="space-y-2.5 font-serif-display text-[15px] text-white/75">
-            <li><Link href="/#categories" className="hover:text-white">What we offer</Link></li>
+            <li><Link href="/#shop" className="hover:text-white">What we offer</Link></li>
             <li><Link href="/shop" className="hover:text-white">Featured collections</Link></li>
             <li><Link href="/pre-orders" className="hover:text-white">Pre-orders</Link></li>
-            <li><Link href="/#lookbook" className="hover:text-white">Lookbook</Link></li>
+            <li><Link href="/#home" className="hover:text-white">Festive edit</Link></li>
           </ul>
         </div>
 
@@ -87,8 +87,8 @@ export default function Footer() {
         <div>
           <h3 className="text-[10px] uppercase tracking-[1.8px] text-[#c79a52] mb-4">House</h3>
           <ul className="space-y-2.5 font-serif-display text-[15px] text-white/75">
-            <li><Link href="/#about" className="hover:text-white">Our story</Link></li>
-            <li><Link href="/#youtube" className="hover:text-white">On camera</Link></li>
+            <li><Link href="/#story" className="hover:text-white">Our story</Link></li>
+            <li><Link href="/#story" className="hover:text-white">Social links</Link></li>
             <li><Link href="/track-order" className="hover:text-white">Track order</Link></li>
             <li><Link href="/support" className="hover:text-white">Shipping &amp; FAQ</Link></li>
             <li><Link href="/policies/privacy-policy" className="hover:text-white">Privacy Policy</Link></li>

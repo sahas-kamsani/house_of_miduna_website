@@ -1,21 +1,10 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("hom_token");
-}
-
-export function setToken(token: string | null) {
-  if (typeof window === "undefined") return;
-  if (token) localStorage.setItem("hom_token", token);
-  else localStorage.removeItem("hom_token");
-}
-
 export function getSessionId(): string {
   if (typeof window === "undefined") return "ssr";
   let sid = localStorage.getItem("hom_session_id");
   if (!sid) {
-    sid = "hom-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sid = crypto.randomUUID();
     localStorage.setItem("hom_session_id", sid);
   }
   return sid;
@@ -45,17 +34,14 @@ export async function apiFetch<T = any>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getToken();
+
   const headers: Record<string, string> = {
+    "X-Store-Request": "1",
     ...(options.headers as Record<string, string>),
   };
   if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
@@ -64,7 +50,7 @@ export async function apiFetch<T = any>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), {enrollmentRequired:data.enrollment_required});
   }
   return data as T;
 }
@@ -99,7 +85,7 @@ export function trackEvent(
   };
   fetch(`${API_BASE}/analytics/event`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Store-Request": "1" },
     body: JSON.stringify(payload),
     keepalive: true,
   }).catch(() => {});

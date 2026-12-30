@@ -2,7 +2,7 @@ from app.extensions import db
 from app.models import SiteSetting
 
 DEFAULT_SITE_CONTENT = {
-    "announcement_text": "Delivery across India · 10–15 days · Sarees · Dresses · Frocks · Pre-Orders",
+    "announcement_text": "Delivery across India  ✦  Free shipping on orders of {threshold}+",
     "marquee_items": [
         "New Arrivals",
         "Sarees",
@@ -17,15 +17,15 @@ DEFAULT_SITE_CONTENT = {
         "@Varshithagoud3107",
         "Dress Your Confidence",
     ],
-    "hero_eyebrow": "House of Midhuna",
+    "hero_eyebrow": "The festive edit",
     "hero_line1": "Dress Your",
     "hero_highlight": "Confidence",
     "hero_sub": "Wear who you are — beautifully.",
     "hero_lead": "Ethnic wear, western styles, fusion looks, and daily essentials — designed for women who want elegance that travels with them, wherever they are.",
-    "hero_cta1": "Explore Collections",
-    "hero_cta2": "Chat on WhatsApp",
+    "hero_cta1": "Shop the collection",
+    "hero_cta2": "Shop this look",
     "logo_url": "/images/logo.png",
-    "hero_image": "/images/logo.png",
+    "hero_image": "",
     "cat1_image": "/images/hom-red-lotus-front.jpg",
     "cat2_image": "/images/hom-lime-gather-front.jpg",
     "cat3_image": "/images/hom-forest-lotus-front.jpg",
@@ -59,7 +59,7 @@ DEFAULT_SITE_CONTENT = {
     "contact_title": "Contact House of Midhuna",
     "contact_lead": "Orders, styling queries, and collaborations — we'd love to hear from you.",
     "whatsapp_number": "919398062893",
-    "support_email": "houseofmidhuna@gmail.com",
+    "support_email": "varshitha@houseofmidhuna.com",
     "delivery_text": "India (10–15 days)",
     "free_shipping_threshold": 3999,
     "cod_fee": 49,

@@ -7,11 +7,12 @@ from app.models import Cart, CartItem, Coupon, Product, ProductVariant, Wishlist
 cart_bp = Blueprint("cart_wishlist", __name__)
 
 
-def evaluate_coupon(code: str, subtotal: float, has_preorder: bool = False):
+def evaluate_coupon(code: str, subtotal: float, has_preorder: bool = False, *, lock=False):
     clean = (code or "").strip().upper()
     if not clean:
         return None, 0.0, "Coupon code is required."
-    coupon = Coupon.query.filter_by(code=clean, is_active=True).first()
+    query = Coupon.query.filter_by(code=clean, is_active=True)
+    coupon = (query.with_for_update() if lock else query).first()
     if not coupon:
         return None, 0.0, "Invalid or inactive coupon code."
     if coupon.expires_at:

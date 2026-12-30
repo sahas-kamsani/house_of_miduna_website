@@ -33,6 +33,7 @@ class Config:
     raw_db_url = os.getenv("DATABASE_URL", "").strip()
     if raw_db_url.startswith("postgres://"):
         raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
+    raw_db_url = raw_db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
     SQLALCHEMY_DATABASE_URI = raw_db_url or f"sqlite:///{INSTANCE_DIR / 'hom.db'}"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
@@ -46,7 +47,7 @@ class Config:
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
     WHATSAPP_NUMBER = os.getenv("WHATSAPP_NUMBER", "919398062893")
-    SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "houseofmidhuna@gmail.com")
+    SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "varshitha@houseofmidhuna.com")
     INSTAGRAM_HANDLE = os.getenv("INSTAGRAM_HANDLE", "wardrobewins_3107")
     INSTAGRAM_URL = os.getenv(
         "INSTAGRAM_URL", "https://www.instagram.com/wardrobewins_3107/"
@@ -78,7 +79,7 @@ class Config:
     SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
     SMTP_USER = os.getenv("SMTP_USER", "").strip()
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
-    SMTP_FROM = os.getenv("SMTP_FROM", "House of Midhuna <houseofmidhuna@gmail.com>")
+    SMTP_FROM = os.getenv("SMTP_FROM", "House of Midhuna <varshitha@houseofmidhuna.com>")
 
     # Google Sign-In (OAuth 2.0 Web Client ID)
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
@@ -86,7 +87,10 @@ class Config:
     UPLOAD_DIR = str(UPLOAD_DIR)
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB max upload (supports short videos)
 
-    ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@houseofmidhuna.com")
+    ADMIN_EMAIL = "varshitha@houseofmidhuna.com"
+    OWNER_ENROLLMENT_CODE = os.getenv("OWNER_ENROLLMENT_CODE", "")
+    GOOGLE_ONLY_ADMIN = True
+    COOKIE_AUTH = True
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "MidhunaAdmin@2026")
 
 
@@ -104,7 +108,7 @@ def validate_production_config(app_config) -> None:
         errors.append("SECRET_KEY must be set to a random string of at least 32 characters.")
     if jwt_secret in DEFAULT_JWT_SECRETS or len(jwt_secret) < 32:
         errors.append("JWT_SECRET must be set to a random string of at least 32 characters.")
-    if admin_pw in ("", "MidhunaAdmin@2026") or len(admin_pw) < 10:
+    if not app_config.get("GOOGLE_ONLY_ADMIN") and (admin_pw in ("", "MidhunaAdmin@2026") or len(admin_pw) < 10):
         errors.append("ADMIN_PASSWORD must be changed from the default demo value (10+ characters).")
 
     if errors:

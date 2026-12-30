@@ -42,7 +42,7 @@ def razorpay_webhook():
     if not rzp_order_id:
         return jsonify({"received": True, "status": "no_order_id"}), 200
 
-    order = Order.query.filter_by(razorpay_order_id=rzp_order_id).first()
+    order = Order.query.filter_by(razorpay_order_id=rzp_order_id).with_for_update().first()
     if not order:
         return jsonify({"received": True, "status": "order_not_found"}), 200
 
@@ -51,6 +51,10 @@ def razorpay_webhook():
         return jsonify({"received": True, "already_processed": True, "order_number": order.order_number}), 200
 
     paid_paise = payment_entity.get("amount") or order_entity.get("amount_paid")
+    if order.status in ("cancelled", "refunded") or paid_paise != round(order.total_amount * 100):
+        return jsonify(error="Manual payment reconciliation required."), 409
+    if not current_app.testing and (payment_entity.get("currency") or order_entity.get("currency")) != "INR":
+        return jsonify(error="Unexpected currency."), 400
     if paid_paise:
         paid_inr = round(float(paid_paise) / 100.0, 2)
     else:

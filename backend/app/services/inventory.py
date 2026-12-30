@@ -72,12 +72,11 @@ def deduct_order_inventory(order: Order, reason: str = "order_placed", actor_ema
     if order.inventory_deducted:
         return []
     movements: list[StockMovement] = []
-    for oi in order.items:
+    for oi in sorted(order.items, key=lambda item: item.variant_id or 0):
         if oi.variant_id and not oi.is_preorder:
-            variant = db.session.get(ProductVariant, oi.variant_id)
+            variant = ProductVariant.query.filter_by(id=oi.variant_id).with_for_update().populate_existing().first()
             if variant:
-                # For already-paid orders we clamp to 0 rather than failing post-payment
-                delta = -min(oi.quantity, max(0, variant.stock_qty)) if reason == "order_placed" else -oi.quantity
+                delta = -oi.quantity
                 mv = adjust_variant_stock(
                     variant=variant,
                     delta=delta,
@@ -98,9 +97,9 @@ def restore_order_inventory(order: Order, reason: str = "order_cancelled", actor
     if not order.inventory_deducted or order.inventory_restored:
         return []
     movements: list[StockMovement] = []
-    for oi in order.items:
+    for oi in sorted(order.items, key=lambda item: item.variant_id or 0):
         if oi.variant_id and not oi.is_preorder:
-            variant = db.session.get(ProductVariant, oi.variant_id)
+            variant = ProductVariant.query.filter_by(id=oi.variant_id).with_for_update().populate_existing().first()
             if variant:
                 mv = adjust_variant_stock(
                     variant=variant,

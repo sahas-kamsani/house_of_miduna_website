@@ -33,7 +33,7 @@ export default function Header() {
       .then((r) => r.json())
       .then((d) => {
         if (d?.content?.logo_url) setLogoUrl(d.content.logo_url);
-        if (d?.content?.announcement_text) setAnnouncementText(d.content.announcement_text);
+        if (d?.content?.announcement_text) setAnnouncementText(d.content.announcement_text.replace("{threshold}", "₹"+Number(d.content.free_shipping_threshold).toLocaleString("en-IN")));
         if (d?.content?.whatsapp_number) setWhatsappNum(d.content.whatsapp_number);
       })
       .catch(() => {});
@@ -60,11 +60,8 @@ export default function Header() {
   const navLinks = [
     { href: "/", label: "Home" },
     { href: "/shop", label: "Collections" },
-    { href: "/#categories", label: "Categories" },
     { href: "/pre-orders", label: "Pre-Orders" },
-    { href: "/#youtube", label: "YouTube" },
-    { href: "/#about", label: "About" },
-    { href: "/#lookbook", label: "Lookbook" },
+    { href: "/#story", label: "About" },
     { href: "/track-order", label: "Track Order" },
     { href: "/support", label: "FAQ" },
   ];

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { apiFetch, getSessionId, getToken, setToken, trackEvent } from "./api";
+import { apiFetch, getSessionId, trackEvent } from "./api";
 import type { CartItem, User } from "./types";
 
 interface Toast {
@@ -13,7 +13,7 @@ interface Toast {
 interface AppContextValue {
   user: User | null;
   authLoading: boolean;
-  loginWithToken: (token: string, user: User) => void;
+  signIn: (user: User) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
 
@@ -58,18 +58,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    if (!getToken()) {
-      setUser(null);
-      setWishlistIds([]);
-      setAuthLoading(false);
-      return;
-    }
     try {
       const data = await apiFetch<{ user: User; wishlist_product_ids: number[] }>("/auth/me");
       setUser(data.user);
       setWishlistIds(data.wishlist_product_ids || []);
     } catch {
-      setToken(null);
+
       setUser(null);
       setWishlistIds([]);
     } finally {
@@ -119,14 +113,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     else localStorage.removeItem("hom_coupon");
   }, [couponCode, hydrated]);
 
-  const loginWithToken = useCallback((token: string, nextUser: User) => {
-    setToken(token);
+  const signIn = useCallback((nextUser: User) => {
+
     setUser(nextUser);
     refreshUser();
   }, [refreshUser]);
 
-  const logout = useCallback(() => {
-    setToken(null);
+  const logout = useCallback(async () => {
+    try {
+      await apiFetch("/auth/logout", {method:"POST"});
+    } catch {
+      toast("Could not sign out. Refresh and try again.", "error");
+      return;
+    }
+    localStorage.removeItem("hom_session_id");
     setUser(null);
     setWishlistIds([]);
     toast("Signed out gracefully.", "info");
@@ -206,7 +206,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         authLoading,
-        loginWithToken,
+        signIn,
         logout,
         refreshUser,
         cart,

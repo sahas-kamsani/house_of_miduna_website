@@ -9,7 +9,7 @@ import { formatINR } from "@/lib/format";
 import type { Address, Order } from "@/lib/types";
 
 export default function CheckoutPage() {
-  const { cart, couponCode, setCouponCode, clearCart, user, toast } = useApp();
+  const { cart, couponCode, setCouponCode, clearCart, user, authLoading, toast } = useApp();
 
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -24,18 +24,19 @@ export default function CheckoutPage() {
 
   const [paymentMethod, setPaymentMethod] = useState<
     "razorpay_upi" | "razorpay_card" | "razorpay_netbanking" | "cod"
-  >("razorpay_upi");
+  >("cod");
   const [couponInput, setCouponInput] = useState(couponCode);
 
   const [quote, setQuote] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Payment simulation modal for Razorpay demo mode
-  const [pendingOrder, setPendingOrder] = useState<{
-    order: Order;
-    payable_now: number;
-    payment: any;
-  } | null>(null);
+  const checkoutKey = React.useRef("");
+  const [online,setOnline] = useState(false);
+  const preorder = cart.some(item => item.is_preorder);
+  useEffect(()=>{
+    apiFetch("/health").then(d=>setOnline(d.payments_mode==="live")).catch(()=>{});
+  },[]);
+  useEffect(()=>{setPaymentMethod(preorder?"razorpay_upi":"cod")},[preorder]);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
   useEffect(() => {
@@ -66,6 +67,8 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (cart.length === 0) return;
+    let active=true;
+    setQuote(null);
     apiFetch("/orders/quote", {
       method: "POST",
       body: JSON.stringify({
@@ -80,8 +83,9 @@ export default function CheckoutPage() {
         payment_method: paymentMethod,
       }),
     })
-      .then(setQuote)
-      .catch(() => {});
+      .then(result=>{if(active)setQuote(result)})
+      .catch((err)=>{if(active)toast(err.message, "error")});
+    return ()=>{active=false};
   }, [cart, pincode, couponCode, paymentMethod]);
 
   const loadRazorpayScript = (): Promise<boolean> =>
@@ -170,6 +174,8 @@ export default function CheckoutPage() {
         method: "POST",
         body: JSON.stringify({
           email,
+          checkout_key: checkoutKey.current ||= crypto.randomUUID(),
+          expected_total: quote.total_amount,
           session_id: getSessionId(),
           traffic_source: getTrafficSource(),
           coupon_code: couponCode || undefined,
@@ -202,7 +208,7 @@ export default function CheckoutPage() {
       } else if (res.payment?.mode === "live") {
         await openLiveRazorpay(res);
       } else {
-        setPendingOrder(res);
+        toast("Online payment is unavailable.", "error");
       }
     } catch (err: any) {
       toast(err.message || "Could not place order.", "error");
@@ -211,35 +217,8 @@ export default function CheckoutPage() {
     }
   };
 
-  const completeSimulatedPayment = async () => {
-    if (!pendingOrder) return;
-    setSubmitting(true);
-    try {
-      const res = await apiFetch<{ order: Order }>(
-        `/orders/${pendingOrder.order.order_number}/verify-payment`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            razorpay_order_id: pendingOrder.payment.razorpay_order_id,
-            razorpay_payment_id: "pay_sim_" + Math.random().toString(36).slice(2, 12),
-            razorpay_signature: "sim_verified",
-            paid_amount: pendingOrder.payable_now,
-            session_id: getSessionId(),
-            traffic_source: getTrafficSource(),
-          }),
-        }
-      );
-      setPendingOrder(null);
-      setConfirmedOrder(res.order);
-      clearCart();
-      toast("Payment verified & order confirmed!");
-    } catch (err: any) {
-      toast(err.message || "Payment verification failed.", "error");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+  if (authLoading) return <p className="p-12 text-center">Loading checkout…</p>;
+  if (!user) return <div className="py-20 text-center"><h1 className="font-serif-display text-4xl mb-6">Your checkout</h1><Link href="/account?next=checkout" className="underline">Sign in or register to place an order</Link></div>;
   if (confirmedOrder) {
     return (
       <div className="max-w-2xl mx-auto px-6 py-16">
@@ -344,7 +323,7 @@ export default function CheckoutPage() {
               </label>
               <label className="text-[10px] uppercase tracking-wider text-[#756e67]">
                 Email (for confirmation) *
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full h-11 px-3.5 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]" />
+                <input type="email" required value={email} readOnly className="mt-1 w-full h-11 px-3.5 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]" />
               </label>
               <label className="text-[10px] uppercase tracking-wider text-[#756e67]">
                 Mobile / WhatsApp Number *
@@ -382,13 +361,14 @@ export default function CheckoutPage() {
           {/* Payment Method */}
           <div className="bg-white rounded-2xl border border-[#e8e2d8] p-6 space-y-4">
             <h2 className="font-serif-display text-2xl">2. Payment Method</h2>
+            {preorder&&!online&&<p>Pre-orders require online payment. <a href="https://wa.me/919398062893" className="underline">Contact Varshitha on WhatsApp</a> to arrange a pre-order.</p>}
             <div className="grid sm:grid-cols-2 gap-3">
               {[
                 { id: "razorpay_upi", title: "UPI (GPay / PhonePe / Paytm)", sub: "Zero hassle instant confirmation", icon: Smartphone },
                 { id: "razorpay_card", title: "Debit / Credit Card", sub: "Visa, Mastercard, RuPay", icon: CreditCard },
                 { id: "razorpay_netbanking", title: "Net Banking", sub: "All major Indian banks", icon: ShieldCheck },
-                { id: "cod", title: "Cash on Delivery (COD)", sub: "₹49 handling fee · ready-to-ship only", icon: Truck },
-              ].map(({ id, title, sub, icon: Icon }) => (
+                { id: "cod", title: "Cash on Delivery (COD)", sub: "Ready-to-ship items only", icon: Truck },
+              ].filter(m=>m.id==="cod"?!preorder:online).map(({ id, title, sub, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -482,7 +462,7 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !quote?.shipping_info?.serviceable || Boolean(quote.coupon_error) || (paymentMethod==="cod"?preorder||!quote.shipping_info.cod_available:!online)}
               className="w-full h-12 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.6px] font-medium hover:bg-[#79152a] disabled:opacity-50 transition-colors"
             >
               {submitting
@@ -495,40 +475,6 @@ export default function CheckoutPage() {
         </aside>
       </form>
 
-      {/* Built-in Razorpay Test Simulation Modal */}
-      {pendingOrder && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-[#e8e2d8]">
-            <div className="bg-[#45151d] text-white px-6 py-4 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] uppercase tracking-widest text-[#e7cda0]">Razorpay Checkout (Test Mode)</p>
-                <p className="font-serif-display text-xl">House of Midhuna</p>
-              </div>
-              <strong className="text-lg">{formatINR(pendingOrder.payable_now)}</strong>
-            </div>
-            <div className="p-6 space-y-4 text-sm">
-              <p className="text-xs text-[#5e574f]">
-                Order <strong>{pendingOrder.order.order_number}</strong> created. Add live Razorpay keys
-                in <code>backend/.env</code> for production capture, or simulate a successful{" "}
-                <strong>{paymentMethod.replace("razorpay_", "").toUpperCase()}</strong> payment below.
-              </p>
-              <button
-                onClick={completeSimulatedPayment}
-                disabled={submitting}
-                className="w-full h-12 rounded-full bg-emerald-700 text-white text-xs uppercase tracking-widest hover:bg-emerald-800 disabled:opacity-50"
-              >
-                {submitting ? "Verifying..." : `Simulate Successful Payment (${formatINR(pendingOrder.payable_now)})`}
-              </button>
-              <button
-                onClick={() => setPendingOrder(null)}
-                className="w-full h-10 rounded-full border border-[#ddd5ca] text-xs text-[#756e67]"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

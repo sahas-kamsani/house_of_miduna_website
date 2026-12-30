@@ -1,3 +1,12 @@
+# House of Midhuna · Hostinger edition
+
+Use the **[Hostinger VPS guide](HOSTINGER.md)** for this branch. It covers the Google-only owner account, PostgreSQL, inventory, checkout, backups, staging and the future domain switch. The GitHub Pages site on main remains independent.
+
+The previous documentation below describes the earlier application. Its demo accounts, preview hosting steps and password-based admin instructions do not apply to the VPS.
+
+<details>
+<summary>Earlier project reference</summary>
+
 # House of Midhuna — Full-Stack E-Commerce Platform
 
 > **"Dress Your Confidence."** — Full-stack Python **Flask** backend + **Next.js (App Router, TypeScript, Tailwind CSS)** frontend for **House of Midhuna** (*By Varshitha*).
@@ -78,3 +87,5 @@ Copy `backend/.env.example` to `backend/.env` and configure:
 5. `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` for real order & magic-link emails
 6. `NEXT_PUBLIC_GA_MEASUREMENT_ID` in `frontend/.env.local` for Google Analytics 4
 7. Review & finalize the 5 draft policy pages from **Admin → Legal Policies CMS**
+
+</details>

@@ -1,4 +1,5 @@
 import smtplib
+import ssl
 from email.message import EmailMessage
 from flask import current_app
 from app.extensions import db
@@ -23,7 +24,7 @@ def send_notification(
             with smtplib.SMTP(
                 current_app.config["SMTP_HOST"], current_app.config["SMTP_PORT"], timeout=8
             ) as smtp:
-                smtp.starttls()
+                smtp.starttls(context=ssl.create_default_context())
                 if current_app.config.get("SMTP_USER"):
                     smtp.login(
                         current_app.config["SMTP_USER"],
@@ -38,7 +39,7 @@ def send_notification(
         channel=channel,
         recipient=recipient or "n/a",
         subject=subject,
-        body=body,
+        body="[Private sign-in link]" if "magic_token=" in body else body,
         related_order_number=related_order_number,
         status=status,
     )

@@ -100,7 +100,7 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
         except Exception:
             pass
 
-    # Realistic India serviceability fallback (demo/dev mode)
+    # Use domestic zone rates without an assigned courier
     zone_name, base_fee, eta_min, eta_max = ZONE_MAP.get(
         clean[0], ("India Standard Zone", 99, 10, 15)
     )
@@ -110,7 +110,7 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
         "serviceable": True,
         "pincode": clean,
         "zone": zone_name,
-        "courier_name": "Shiprocket (Delhivery / Blue Dart / Xpressbees)",
+        "courier_name": "Assigned at dispatch",
         "cod_available": not clean.startswith("9"),
         "shipping_charge": shipping_charge,
         "cod_fee": base_cod_fee if cod else 0,
@@ -118,5 +118,5 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
         "eta_min_days": 10,
         "eta_max_days": 15,
         "estimated_delivery": f"10–15 days ({zone_name.split('(')[0].strip()})",
-        "mode": "simulated",
+        "mode": "zone_rates",
     }

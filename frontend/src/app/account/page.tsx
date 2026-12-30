@@ -12,7 +12,7 @@ import type { Address, Order, Product } from "@/lib/types";
 
 function AccountContent() {
   const params = useSearchParams();
-  const { user, authLoading, loginWithToken, logout, toast } = useApp();
+  const { user, authLoading, signIn, logout, toast } = useApp();
 
   // Auth states
   const [authMode, setAuthMode] = useState<"login" | "register" | "magic">("login");
@@ -20,14 +20,22 @@ function AccountContent() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [magicPreview, setMagicPreview] = useState("");
+  const [enroll, setEnroll] = useState(false);
+  const enrollmentCode = React.useRef<HTMLInputElement>(null);
+  const [emailLinks,setEmailLinks] = useState(false);
+  useEffect(()=>{apiFetch("/health").then(data=>setEmailLinks(Boolean(data.email_links))).catch(()=>{});},[]);
+  useEffect(()=>{
+    if (!user) return;
+    if (params.get("next") === "checkout") window.location.replace("/checkout");
+    if (params.get("next") === "admin" && user.role === "admin") window.location.replace("/admin");
+  }, [user,params]);
   const [busy, setBusy] = useState(false);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
   const googleBtnRef = React.useRef<HTMLDivElement | null>(null);
 
   // Load Google Identity Services button when configured
   useEffect(() => {
-    if (user || !googleClientId || !googleBtnRef.current) return;
+    if (authLoading || user || !googleClientId || !googleBtnRef.current) return;
     const renderGoogle = () => {
       const g = (window as any).google;
       if (!g?.accounts?.id || !googleBtnRef.current) return;
@@ -36,13 +44,14 @@ function AccountContent() {
         callback: async (response: { credential?: string }) => {
           if (!response.credential) return;
           try {
-            const res = await apiFetch<{ token: string; user: any; created?: boolean }>("/auth/google", {
+            const res = await apiFetch<{ user: any; created?: boolean }>("/auth/google", {
               method: "POST",
-              body: JSON.stringify({ credential: response.credential }),
+              body: JSON.stringify({ credential: response.credential, enrollment_code: enrollmentCode.current?.value.trim() }),
             });
-            loginWithToken(res.token, res.user);
+            signIn(res.user);
             toast(res.created ? `Welcome, ${res.user.full_name}!` : `Welcome back, ${res.user.full_name}!`);
           } catch (err: any) {
+            if (err.enrollmentRequired) setEnroll(true);
             toast(err.message || "Google sign-in failed.", "error");
           }
         },
@@ -52,7 +61,7 @@ function AccountContent() {
         theme: "outline",
         size: "large",
         shape: "pill",
-        width: 340,
+        width: 250,
         text: authMode === "register" ? "signup_with" : "continue_with",
       });
     };
@@ -66,7 +75,7 @@ function AccountContent() {
     script.defer = true;
     script.onload = renderGoogle;
     document.head.appendChild(script);
-  }, [user, googleClientId, authMode, loginWithToken, toast]);
+  }, [authLoading, user, googleClientId, authMode, signIn, toast]);
 
   // Account data
   const [tab, setTab] = useState(params.get("tab") || "orders");
@@ -89,17 +98,17 @@ function AccountContent() {
   useEffect(() => {
     const token = params.get("magic_token");
     if (token) {
-      apiFetch<{ token: string; user: any }>("/auth/magic-link/verify", {
+      apiFetch<{ user: any }>("/auth/magic-link/verify", {
         method: "POST",
         body: JSON.stringify({ token }),
       })
         .then((res) => {
-          loginWithToken(res.token, res.user);
+          signIn(res.user);
           toast("Signed in with magic link!");
         })
         .catch((err) => toast(err.message, "error"));
     }
-  }, [params, loginWithToken, toast]);
+  }, [params, signIn, toast]);
 
   const loadAccountData = () => {
     if (!user) return;
@@ -121,29 +130,29 @@ function AccountContent() {
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMagicPreview("");
+
     try {
       if (authMode === "login") {
-        const res = await apiFetch<{ token: string; user: any }>("/auth/login", {
+        const res = await apiFetch<{ user: any }>("/auth/login", {
           method: "POST",
           body: JSON.stringify({ email, password }),
         });
-        loginWithToken(res.token, res.user);
+        signIn(res.user);
         toast(`Welcome back, ${res.user.full_name}!`);
       } else if (authMode === "register") {
-        const res = await apiFetch<{ token: string; user: any }>("/auth/register", {
+        const res = await apiFetch<{ user: any }>("/auth/register", {
           method: "POST",
           body: JSON.stringify({ email, password, full_name: fullName, phone }),
         });
-        loginWithToken(res.token, res.user);
+        signIn(res.user);
         toast("Account created successfully!");
       } else {
-        const res = await apiFetch<{ message: string; demo_magic_link?: string }>("/auth/magic-link/request", {
+        const res = await apiFetch<{ message: string }>("/auth/magic-link/request", {
           method: "POST",
           body: JSON.stringify({ email, full_name: fullName }),
         });
         toast(res.message);
-        if (res.demo_magic_link) setMagicPreview(res.demo_magic_link);
+
       }
     } catch (err: any) {
       toast(err.message, "error");
@@ -190,12 +199,12 @@ function AccountContent() {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-1 bg-[#f6f3ec] p-1 rounded-full">
+          <div className={`grid ${emailLinks?"grid-cols-3":"grid-cols-2"} gap-1 bg-[#f6f3ec] p-1 rounded-full`}>
             {([
               { id: "login", label: "Sign In" },
               { id: "register", label: "Register" },
               { id: "magic", label: "Magic Link" },
-            ] as const).map((m) => (
+            ] as const).filter(m=>m.id!=="magic"||emailLinks).map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -230,7 +239,7 @@ function AccountContent() {
               <input
                 type="password"
                 required
-                placeholder="Password"
+                minLength={authMode==="register"?10:1} placeholder={authMode==="register"?"Password (10+ characters)":"Password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
@@ -245,45 +254,12 @@ function AccountContent() {
             </button>
           </form>
 
-          {/* Divider & Google Sign-In */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-3 text-[10px] uppercase tracking-[1.8px] text-[#9a8f84]">
-              <span className="h-px flex-1 bg-[#e8e2d8]" />
-              <span>or</span>
-              <span className="h-px flex-1 bg-[#e8e2d8]" />
-            </div>
-            {googleClientId ? (
-              <div ref={googleBtnRef} className="flex justify-center" />
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  toast("Add NEXT_PUBLIC_GOOGLE_CLIENT_ID & GOOGLE_CLIENT_ID in .env to enable Google Sign-In.", "info")
-                }
-                className="w-full h-11 rounded-full border border-[#ddd5ca] bg-white text-[12px] font-medium text-[#2c2724] flex items-center justify-center gap-2.5 hover:border-[#45151d] transition-colors"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-                  <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-                </svg>
-                Continue with Google
-              </button>
-            )}
-          </div>
-
-          {magicPreview && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-              <p className="font-semibold">Demo Mode (no SMTP set):</p>
-              <a href={magicPreview} className="underline text-[#79152a] break-all">
-                Click here to sign in instantly ↗
-              </a>
-            </div>
-          )}
-
+          {enroll && <label className="block text-sm">First sign-in only. Enter your VPS owner enrollment code, then select Google again.
+            <input ref={enrollmentCode} type="password" autoComplete="off" className="w-full p-3 border rounded-lg mt-2" />
+          </label>}
+          {googleClientId && <div ref={googleBtnRef} className="flex justify-center" />}
           <div className="border-t border-[#e8e2d8] pt-4 text-[11px] text-[#756e67] text-center">
-            <p>Shoppers can also use Guest Checkout or Email Magic Link.</p>
+            <p>Sign in to check out and track your orders.</p>
           </div>
         </div>
       </div>

@@ -13,6 +13,8 @@ def app(tmp_path):
     application = create_app(
         {
             "TESTING": True,
+            "COOKIE_AUTH": False,
+            "GOOGLE_ONLY_ADMIN": False,
             "SKIP_SEED": True,
             "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_file}",
             "SECRET_KEY": "test-secret-key",

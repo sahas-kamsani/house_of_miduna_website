@@ -42,11 +42,11 @@ def generate_order_number() -> str:
                 if m:
                     max_num = max(max_num, int(m.group(1)))
             seq = OrderSequence(year=year, last_number=max_num)
-            db.session.add(seq)
             try:
-                db.session.flush()
+                with db.session.begin_nested():
+                    db.session.add(seq)
+                    db.session.flush()
             except IntegrityError:
-                db.session.rollback()
                 continue
 
         seq.last_number += 1

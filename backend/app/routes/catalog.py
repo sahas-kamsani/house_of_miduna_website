@@ -108,7 +108,7 @@ def list_products():
 
     results = []
     for p in products:
-        serialized = p.to_dict(include_details=False)
+        serialized = p.to_dict(include_details=request.args.get("details") == "1")
         if size and size not in serialized["sizes"]:
             continue
         if color and not any(c["name"].lower() == color for c in serialized["colors"]):

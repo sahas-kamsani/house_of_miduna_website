@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from flask import current_app
 from werkzeug.utils import secure_filename
 
-ALLOWED_EXT = {"png", "jpg", "jpeg", "webp", "gif", "svg", "mp4", "webm", "mov"}
+ALLOWED_EXT = {"png", "jpg", "jpeg", "webp", "gif", "mp4", "webm", "mov"}
 
 CONTENT_TYPES = {
     "png": "image/png",
@@ -12,7 +12,6 @@ CONTENT_TYPES = {
     "jpeg": "image/jpeg",
     "webp": "image/webp",
     "gif": "image/gif",
-    "svg": "image/svg+xml",
     "mp4": "video/mp4",
     "webm": "video/webm",
     "mov": "video/quicktime",

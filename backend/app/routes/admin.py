@@ -298,7 +298,7 @@ def admin_create_product():
 
     variants = data.get("variants") or []
     if not variants:
-        variants = [{"size": "Free Size", "color": "Wine", "color_hex": "#79152a", "stock_qty": 10}]
+        variants = [{"size": "Free Size", "color": "Wine", "color_hex": "#79152a", "stock_qty": 0}]
     for i, v in enumerate(variants):
         db.session.add(
             ProductVariant(
@@ -308,7 +308,7 @@ def admin_create_product():
                 color_hex=(v.get("color_hex") or "#79152a").strip(),
                 sku=(v.get("sku") or f"{product.sku}-V{i+1}").strip().upper(),
                 price_override=float(v["price_override"]) if v.get("price_override") else None,
-                stock_qty=int(v.get("stock_qty") if v.get("stock_qty") is not None else 10),
+                stock_qty=max(0, int(v.get("stock_qty") or 0)),
                 is_active=bool(v.get("is_active", True)),
             )
         )
@@ -369,7 +369,9 @@ def admin_update_product(product_id: int):
         ][:6]
 
     if "variants" in data and isinstance(data["variants"], list):
-        existing_by_id = {v.id: v for v in product.variants}
+        locked = ProductVariant.query.filter_by(product_id=product.id).order_by(
+            ProductVariant.id).populate_existing().with_for_update().all()
+        existing_by_id = {v.id: v for v in locked}
         existing_by_key = {(v.size.lower(), v.color.lower()): v for v in product.variants}
         seen_ids: set[int] = set()
         actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
@@ -392,6 +394,8 @@ def admin_update_product(product_id: int):
 
             if existing:
                 old_qty = existing.stock_qty
+                if v.get("original_stock", old_qty) != old_qty:
+                    return jsonify(error="Stock changed during editing. Reload products and try again."), 409
                 existing.size = size_val
                 existing.color = color_val
                 existing.color_hex = color_hex
@@ -447,7 +451,7 @@ def admin_delete_product(product_id: int):
     product = Product.query.get(product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
-    db.session.delete(product)
+    product.is_active = False
     db.session.commit()
     return jsonify({"deleted": True})
 
@@ -542,7 +546,7 @@ def admin_inventory_adjust():
     variant_id = data.get("variant_id")
     if not variant_id:
         return jsonify({"error": "variant_id is required."}), 400
-    variant = db.session.get(ProductVariant, int(variant_id))
+    variant = ProductVariant.query.filter_by(id=int(variant_id)).with_for_update().first()
     if not variant:
         return jsonify({"error": "Variant SKU not found."}), 404
 
@@ -669,7 +673,7 @@ def admin_create_whatsapp_order():
         return jsonify({"error": "Customer name and phone are required."}), 400
 
     product = db.session.get(Product, int(product_id)) if product_id else None
-    variant = db.session.get(ProductVariant, int(variant_id)) if variant_id else None
+    variant = ProductVariant.query.filter_by(id=int(variant_id)).with_for_update().first() if variant_id else None
     if variant and product and variant.product_id != product.id:
         return jsonify({"error": "Selected variant does not belong to this product."}), 400
     if not product and variant:
@@ -777,12 +781,18 @@ def admin_create_whatsapp_order():
 @admin_bp.put("/orders/<int:order_id>")
 @admin_required
 def admin_update_order(order_id: int):
-    order = db.session.get(Order, order_id)
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order:
         return jsonify({"error": "Order not found."}), 404
     data = request.get_json(silent=True) or {}
     actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
 
+    if order.status in ("cancelled", "refunded") and data.get("status", order.status) != order.status:
+        return jsonify(error="Cannot reopen a closed order."), 409
+    if order.status == "pending_payment" and data.get("status", order.status) not in ("pending_payment", "cancelled"):
+        return jsonify(error="Awaiting payment confirmation."), 409
+    if data.get("tracking_url") and not data["tracking_url"].startswith("https://"):
+        return jsonify(error="Use an HTTPS tracking link."), 400
     prev_status = order.status
     if data.get("status"):
         order.status = data["status"]
@@ -832,7 +842,7 @@ def admin_update_order(order_id: int):
 @admin_required
 def admin_notify_order_customer(order_id: int):
     """Sends a customer status update via Email and returns a pre-filled WhatsApp update link."""
-    order = db.session.get(Order, order_id)
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order:
         return jsonify({"error": "Order not found."}), 404
     data = request.get_json(silent=True) or {}
@@ -885,7 +895,7 @@ def admin_notify_order_customer(order_id: int):
 @admin_bp.get("/orders/<int:order_id>/notifications")
 @admin_required
 def admin_order_notifications(order_id: int):
-    order = db.session.get(Order, order_id)
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order:
         return jsonify({"error": "Order not found."}), 404
     logs = (
@@ -899,7 +909,7 @@ def admin_order_notifications(order_id: int):
 @admin_bp.post("/orders/<int:order_id>/balance-link")
 @admin_required
 def admin_generate_balance_link(order_id: int):
-    order = db.session.get(Order, order_id)
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order:
         return jsonify({"error": "Order not found."}), 404
     if order.balance_due <= 0:
@@ -912,6 +922,8 @@ def admin_generate_balance_link(order_id: int):
         order.guest_email or "",
         order.guest_phone or "",
     )
+    if not link:
+        return jsonify(error="Payment links are unavailable."), 503
     order.balance_payment_link = link
     append_order_history(
         order,
@@ -926,7 +938,7 @@ def admin_generate_balance_link(order_id: int):
 @admin_bp.post("/orders/<int:order_id>/refund")
 @admin_required
 def admin_refund_order(order_id: int):
-    order = db.session.get(Order, order_id)
+    order = Order.query.filter_by(id=order_id).with_for_update().first()
     if not order:
         return jsonify({"error": "Order not found."}), 404
     data = request.get_json(silent=True) or {}
@@ -981,6 +993,8 @@ def admin_list_customers():
         u_orders = Order.query.filter((Order.user_id == u.id) | (Order.guest_email == u.email)).all()
         spend = sum(o.total_amount for o in u_orders if o.status not in ("cancelled", "refunded"))
         row = u.to_dict()
+        row["crm_notes"] = u.crm_notes or ""
+        row["history"] = [{"number": o.order_number, "status": o.status, "total": o.total_amount} for o in reversed(u_orders)]
         row["order_count"] = len(u_orders)
         row["total_spend"] = round(spend, 2)
         results.append(row)
@@ -1227,11 +1241,11 @@ def admin_security_status():
     return jsonify(
         {
             "admin_email": cfg.get("ADMIN_EMAIL"),
-            "password_policy": "10+ characters with uppercase, lowercase, number & symbol",
+            "password_policy": "Verified Google identity bound to the owner",
             "brute_force_lockout": "5 failed attempts → 15 min DB-backed lockout",
             "integrations": {
                 "database": "postgresql" if "postgres" in cfg["SQLALCHEMY_DATABASE_URI"] else "sqlite_local",
-                "razorpay_live": bool(cfg.get("RAZORPAY_KEY_ID")),
+                "razorpay_live": all(cfg.get(k) for k in ("RAZORPAY_KEY_ID","RAZORPAY_KEY_SECRET","RAZORPAY_WEBHOOK_SECRET")),
                 "razorpay_webhook": bool(cfg.get("RAZORPAY_WEBHOOK_SECRET")),
                 "shiprocket_live": bool(cfg.get("SHIPROCKET_EMAIL")),
                 "smtp_live": bool(cfg.get("SMTP_HOST")),
@@ -1307,3 +1321,17 @@ def backup_db():
         if os.path.exists(path):
             return send_file(path, as_attachment=True, download_name="house-of-midhuna-backup.db")
     return jsonify({"message": "Use managed PostgreSQL snapshot backups in production."}), 200
+
+
+@admin_bp.put("/customers/<int:customer_id>")
+@admin_required
+def update_customer(customer_id):
+    customer = User.query.filter_by(id=customer_id, role="customer").first_or_404()
+    data = request.get_json(silent=True) or {}
+    if "crm_notes" in data:
+        customer.crm_notes = str(data["crm_notes"]).strip()[:3000]
+    if isinstance(data.get("is_active"), bool) and customer.is_active != data["is_active"]:
+        customer.is_active = data["is_active"]
+        customer.session_version += 1
+    db.session.commit()
+    return jsonify(updated=True)

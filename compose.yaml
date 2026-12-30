@@ -1,0 +1,77 @@
+name: midhuna
+x-server: &server
+  image: midhuna-api:local
+  env_file: .env
+  environment:
+    FLASK_ENV: production
+    DATABASE_URL: postgresql+psycopg2://midhuna:${POSTGRES_PASSWORD:?Run deploy/setup.sh}@db:5432/midhuna
+    FRONTEND_URL: ${SITE_ADDRESS}
+    CORS_ORIGINS: ${SITE_ADDRESS}
+    SKIP_AUTO_CREATE: "true"
+  volumes:
+    - uploads:/store/backend/instance/uploads
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: midhuna
+      POSTGRES_DB: midhuna
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U midhuna -d midhuna"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *server
+    depends_on:
+      db: {condition: service_healthy}
+    command: ["sh","-ec","flask db upgrade && flask initialize-store"]
+  api:
+    <<: *server
+    build:
+      context: .
+      dockerfile: deploy/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  reservations:
+    <<: *server
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    command: ["sh","-ec","while true; do flask expire-reservations; sleep 120; done"]
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+      args:
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+      web: {condition: service_started}
+    ports: ["${HTTP_BIND:-80}:80", "${HTTPS_BIND:-443}:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      WWW_ADDRESS: ${WWW_ADDRESS}
+      NO_PROXY: api,web,localhost,127.0.0.1
+      no_proxy: api,web,localhost,127.0.0.1
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+volumes:
+  data:
+  certificates:
+  uploads:

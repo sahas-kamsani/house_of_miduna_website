@@ -1,7 +1,7 @@
 export const WHATSAPP_NUMBER = "919398062893";
 export const INSTAGRAM_URL = "https://www.instagram.com/wardrobewins_3107/";
 export const YOUTUBE_URL = "https://www.youtube.com/@Varshithagoud3107";
-export const SUPPORT_EMAIL = "houseofmidhuna@gmail.com";
+export const SUPPORT_EMAIL = "varshitha@houseofmidhuna.com";
 
 export function formatINR(amount: number | undefined | null): string {
   const safe = Number(amount || 0);

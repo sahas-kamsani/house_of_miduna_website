@@ -17,3 +17,8 @@ backend/instance/uploads/*
 # OS / Misc
 .DS_Store
 *.log
+.env
+.env.vps
+*.dump
+*.tar.gz
+backups/

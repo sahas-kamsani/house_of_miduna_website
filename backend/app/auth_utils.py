@@ -15,14 +15,17 @@ def verify_password(password_hash: str, password: str) -> bool:
     return check_password_hash(password_hash, password)
 
 
-def create_access_token(user: User) -> str:
+def create_access_token(user: User, method="password") -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user.id),
         "email": user.email,
         "role": user.role,
+        "method": method,
+        "version": user.session_version,
+        "google_sub": user.google_subject if method == "google" else None,
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(hours=current_app.config["JWT_EXP_HOURS"])).timestamp()),
+        "exp": int((now + timedelta(hours=1 if user.role == "admin" else current_app.config["JWT_EXP_HOURS"])).timestamp()),
     }
     return jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")
 
@@ -36,7 +39,7 @@ def generate_magic_token() -> tuple[str, datetime]:
 def _extract_user_from_header():
     auth_header = request.headers.get("Authorization", "")
     token = None
-    if auth_header.startswith("Bearer "):
+    if not current_app.config["COOKIE_AUTH"] and auth_header.startswith("Bearer "):
         token = auth_header.split(" ", 1)[1].strip()
     elif request.cookies.get("hom_token"):
         token = request.cookies.get("hom_token")
@@ -46,8 +49,13 @@ def _extract_user_from_header():
         payload = jwt.decode(token, current_app.config["JWT_SECRET"], algorithms=["HS256"])
         user_id = int(payload.get("sub"))
         user = User.query.get(user_id)
-        if user and user.is_active:
-            return user
+        if not user or not user.is_active or payload.get("version") != user.session_version:
+            return None
+        if user.role == "admin" and current_app.config["GOOGLE_ONLY_ADMIN"]:
+            if (user.email != current_app.config["ADMIN_EMAIL"] or not user.google_subject
+                    or payload.get("method") != "google" or payload.get("google_sub") != user.google_subject):
+                return None
+        return user
     except Exception:
         return None
     return None

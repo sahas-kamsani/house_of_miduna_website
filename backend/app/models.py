@@ -16,6 +16,9 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(24), nullable=False, default="customer")  # customer | admin
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    google_subject = db.Column(db.String(255), unique=True)
+    session_version = db.Column(db.Integer, nullable=False, default=0)
+    crm_notes = db.Column(db.Text)
     magic_token = db.Column(db.String(128), nullable=True, index=True)
     magic_token_expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
@@ -222,7 +225,7 @@ class ProductVariant(db.Model):
     color_hex = db.Column(db.String(20), nullable=True)
     sku = db.Column(db.String(100), nullable=False)
     price_override = db.Column(db.Float, nullable=True)
-    stock_qty = db.Column(db.Integer, default=10, nullable=False)
+    stock_qty = db.Column(db.Integer, default=0, nullable=False)
     low_stock_threshold = db.Column(db.Integer, default=3, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
@@ -324,6 +327,7 @@ class Order(db.Model):
     __tablename__ = "orders"
 
     id = db.Column(db.Integer, primary_key=True)
+    checkout_key = db.Column(db.String(100), unique=True)
     order_number = db.Column(db.String(40), unique=True, nullable=False, index=True)
     source = db.Column(db.String(20), nullable=False, default="WEBSITE", index=True)  # WEBSITE | WHATSAPP
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, index=True)

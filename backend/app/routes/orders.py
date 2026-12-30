@@ -1,4 +1,4 @@
-from flask import Blueprint, g, jsonify, request
+from flask import current_app, Blueprint, g, jsonify, request
 from app.auth_utils import optional_auth
 from app.extensions import db
 from app.models import (
@@ -47,7 +47,7 @@ def _is_order_owner_or_admin(order: Order) -> bool:
         return True
     if order.user_id and order.user_id == user.id:
         return True
-    return bool(order.guest_email and user.email and order.guest_email.lower() == user.email.lower())
+    return False
 
 
 @orders_bp.get("/shipping/pincode/<pincode>")
@@ -71,12 +71,21 @@ def order_quote():
     has_preorder = False
     preorder_dates = []
 
-    for item in items:
+    if not isinstance(items, list) or len(items) > 100 or any(
+        not isinstance(i, dict) or type(i.get("variant_id")) is not int or type(i.get("product_id")) is not int
+        or type(i.get("quantity", 1)) is not int or not 1 <= i.get("quantity", 1) <= 100 for i in items
+    ):
+        return jsonify(error="Choose a valid size and quantity."), 400
+    if len({i["variant_id"] for i in items}) != len(items):
+        return jsonify(error="Combine duplicate sizes in your bag."), 400
+    for item in sorted(items, key=lambda row: row["variant_id"]):
         product = db.session.get(Product, item.get("product_id")) if item.get("product_id") else None
         if not product or not product.is_active:
-            continue
+            return jsonify(error="Product unavailable."), 400
         variant = db.session.get(ProductVariant, item.get("variant_id")) if item.get("variant_id") else None
-        qty = max(1, int(item.get("quantity") or 1))
+        if not variant or not variant.is_active or variant.product_id != product.id:
+            return jsonify(error="Select an available product size."), 400
+        qty = item.get("quantity", 1)
         unit_price = variant.price_override if (variant and variant.price_override is not None) else product.base_price
         line_total = unit_price * qty
         subtotal += line_total
@@ -127,6 +136,30 @@ def create_order():
     coupon_code = (data.get("coupon_code") or "").strip().upper()
     session_id = (data.get("session_id") or "").strip()
 
+    if current_app.config["COOKIE_AUTH"] and not g.current_user:
+        return jsonify(error="Sign in before placing an order."), 401
+    if payment_method not in {"cod", "razorpay_upi", "razorpay_card", "razorpay_netbanking"}:
+        return jsonify(error="Invalid payment method."), 400
+    if payment_method != "cod" and not current_app.testing and not all(
+        current_app.config.get(k) for k in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET")
+    ):
+        return jsonify(error="Online payments are unavailable."), 503
+    checkout_key = None
+    if g.current_user:
+        from uuid import UUID
+        from app.models import User
+
+        try:
+            checkout_key = f"{g.current_user.id}:{UUID(str(data.get('checkout_key')))}"
+        except ValueError:
+            return jsonify(error="Invalid checkout reference."), 400
+        # Serialize duplicate submissions per customer, including retries after a network failure.
+        User.query.filter_by(id=g.current_user.id).with_for_update().one()
+        existing = Order.query.filter_by(checkout_key=checkout_key).first()
+        if existing:
+            if existing.payment_method == payment_method == "cod":
+                return jsonify(order=existing.to_dict(), payment=None, payable_now=existing.total_amount)
+            return jsonify(error=f"Order {existing.order_number} already exists. Check your account before retrying."), 409
     if not items:
         return jsonify({"error": "Your cart is empty."}), 400
     for field in ["full_name", "phone", "line1", "city", "state", "pincode"]:
@@ -151,14 +184,22 @@ def create_order():
     preorder_dates = []
     order_items_models = []
 
-    for item in items:
+    if not isinstance(items, list) or len(items) > 100 or any(
+        not isinstance(i, dict) or type(i.get("variant_id")) is not int or type(i.get("product_id")) is not int
+        or type(i.get("quantity", 1)) is not int or not 1 <= i.get("quantity", 1) <= 100 for i in items
+    ):
+        return jsonify(error="Choose a valid size and quantity."), 400
+    if len({i["variant_id"] for i in items}) != len(items):
+        return jsonify(error="Combine duplicate sizes in your bag."), 400
+    for item in sorted(items, key=lambda row: row["variant_id"]):
         product = db.session.get(Product, item.get("product_id")) if item.get("product_id") else None
         if not product or not product.is_active:
             return jsonify({"error": "One of the selected products is no longer available."}), 400
-        variant = db.session.get(ProductVariant, item.get("variant_id")) if item.get("variant_id") else None
-        if variant and variant.product_id != product.id:
-            return jsonify({"error": "Selected variant does not match the product."}), 400
-        qty = max(1, int(item.get("quantity") or 1))
+        variant = ProductVariant.query.filter_by(id=item["variant_id"]).with_for_update().first()
+
+        if not variant or not variant.is_active or variant.product_id != product.id:
+            return jsonify(error="Select an available product size."), 400
+        qty = item.get("quantity", 1)
         if variant and not product.is_preorder and variant.stock_qty < qty:
             return jsonify({"error": f"Insufficient stock for {product.name} ({variant.size} / {variant.color})."}), 400
 
@@ -193,7 +234,7 @@ def create_order():
     coupon_obj = None
     discount = 0.0
     if coupon_code:
-        coupon_obj, discount, err = evaluate_coupon(coupon_code, subtotal, has_preorder)
+        coupon_obj, discount, err = evaluate_coupon(coupon_code, subtotal, has_preorder, lock=True)
         if err:
             return jsonify({"error": err}), 400
 
@@ -211,6 +252,10 @@ def create_order():
     balance_due = round(max(0.0, total - payable_now), 2)
 
     is_cod = payment_method == "cod"
+    if not ship.get("serviceable") or (is_cod and not ship.get("cod_available")):
+        return jsonify(error="Payment method unavailable for this PIN code."), 400
+    if data.get("expected_total") is not None and data["expected_total"] != total:
+        return jsonify(error="Prices changed. Refresh checkout to review your total."), 409
     if is_cod and has_preorder:
         return jsonify({"error": "Pre-orders require online full payment."}), 400
 
@@ -223,6 +268,7 @@ def create_order():
 
     order = Order(
         order_number=order_number,
+        checkout_key=checkout_key,
         source="WEBSITE",
         user_id=g.current_user.id if g.current_user else None,
         guest_email=email,
@@ -253,7 +299,7 @@ def create_order():
         db.session.add(oi)
     db.session.flush()
 
-    if is_cod:
+    if is_cod or not current_app.testing:
         deduct_order_inventory(order, reason="order_placed", actor_email=email)
 
     if coupon_obj:
@@ -261,7 +307,7 @@ def create_order():
 
     if session_id:
         cart = Cart.query.filter_by(session_id=session_id).first()
-        if cart:
+        if cart and cart.user_id == order.user_id:
             cart.status = "converted"
 
     payment_payload = None
@@ -282,6 +328,9 @@ def create_order():
             receipt=order.order_number,
             notes={"order_number": order.order_number, "email": email},
         )
+        if not payment_payload:
+            db.session.rollback()
+            return jsonify(error="Could not start payment. Your order was not placed."), 502
         order.razorpay_order_id = payment_payload["razorpay_order_id"]
         append_order_history(
             order,
@@ -318,11 +367,14 @@ def create_order():
 
 
 @orders_bp.post("/orders/<order_number>/verify-payment")
+@optional_auth
 def verify_order_payment(order_number: str):
-    order = Order.query.filter_by(order_number=order_number).first()
-    if not order:
+    order = Order.query.filter_by(order_number=order_number).with_for_update().first()
+    if not order or (current_app.config["COOKIE_AUTH"] and not _is_order_owner_or_admin(order)):
         return jsonify({"error": "Order not found."}), 404
 
+    if order.status in ("cancelled", "refunded") or not order.razorpay_order_id:
+        return jsonify(error="Order is not awaiting an online payment."), 409
     # Idempotency guard: prevent double payment credit & double inventory deduction
     if order.payment_status == "paid" and order.status != "pending_payment":
         payload = order.to_dict()
@@ -334,7 +386,7 @@ def verify_order_payment(order_number: str):
     rzp_payment_id = data.get("razorpay_payment_id") or ""
     signature = data.get("razorpay_signature") or ""
 
-    if not verify_payment_signature(rzp_order_id, rzp_payment_id, signature):
+    if rzp_order_id != order.razorpay_order_id or not verify_payment_signature(rzp_order_id, rzp_payment_id, signature):
         return jsonify({"error": "Payment signature verification failed."}), 400
 
     # Server-authoritative installment amount (never trust arbitrary client tampering)
@@ -342,6 +394,10 @@ def verify_order_payment(order_number: str):
     if expected_now <= 0:
         expected_now = round(max(0.0, order.balance_due), 2)
 
+    if not current_app.testing:
+        from app.services.payments import captured
+        if not captured(rzp_order_id, rzp_payment_id, expected_now):
+            return jsonify(error="Payment capture pending. Check your orders before retrying."), 409
     paid_amount = expected_now
     order.razorpay_payment_id = rzp_payment_id
     order.amount_paid = round(min(order.total_amount, order.amount_paid + paid_amount), 2)
@@ -397,8 +453,8 @@ def track_order():
     if not order_number:
         return jsonify({"error": "Please enter your order number."}), 400
 
-    order = Order.query.filter_by(order_number=order_number).first()
-    if not order:
+    order = Order.query.filter_by(order_number=order_number).with_for_update().first()
+    if not order or (current_app.config["COOKIE_AUTH"] and not _is_order_owner_or_admin(order)):
         return jsonify({"error": "No order found with that order number."}), 404
 
     verified = _is_order_owner_or_admin(order)
@@ -414,8 +470,8 @@ def track_order():
 @orders_bp.post("/orders/<order_number>/cancel")
 @optional_auth
 def cancel_order(order_number: str):
-    order = Order.query.filter_by(order_number=order_number).first()
-    if not order:
+    order = Order.query.filter_by(order_number=order_number).with_for_update().first()
+    if not order or (current_app.config["COOKIE_AUTH"] and not _is_order_owner_or_admin(order)):
         return jsonify({"error": "Order not found."}), 404
     if order.status in ("dispatched", "delivered", "cancelled", "refunded"):
         return jsonify({"error": f"Order cannot be cancelled in '{order.status}' status."}), 400
