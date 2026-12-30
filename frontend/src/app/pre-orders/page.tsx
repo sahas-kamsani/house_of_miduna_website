@@ -6,6 +6,8 @@ import ProductCard from "@/components/ProductCard";
 import { apiFetch } from "@/lib/api";
 import type { Product } from "@/lib/types";
 
+const RAZORPAY_ENABLED = process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === "true";
+
 export default function PreOrdersPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,16 +31,23 @@ export default function PreOrdersPage() {
             Pre-Order <em className="text-[#e7cda0]">Collection</em>
           </h1>
           <p className="mt-4 max-w-2xl font-serif-display text-xl text-white/75 leading-relaxed">
-            Reserve exclusive weaves before they sell out. Full online payment secures your
-            made-to-order piece with clear dispatch dates and milestone status updates.
+            {RAZORPAY_ENABLED
+              ? "Reserve exclusive weaves before they sell out. Full online payment secures your made-to-order piece with clear dispatch dates and milestone status updates."
+              : "Explore exclusive made-to-order weaves. Pre-order reservations are temporarily paused while online payments are unavailable."}
           </p>
+
+          {!RAZORPAY_ENABLED && (
+            <p className="mt-5 max-w-2xl rounded-xl border border-amber-200 bg-amber-50/10 p-4 text-sm text-amber-100">
+              Pre-order checkout is paused for now. Contact us on WhatsApp for product enquiries.
+            </p>
+          )}
 
           <div className="mt-10 grid sm:grid-cols-3 gap-5 max-w-4xl">
             {[
               { icon: CreditCard, title: "Full Online Payment", desc: "Pay securely via Razorpay UPI, cards, or net banking to reserve your piece." },
               { icon: Calendar, title: "Clear Dispatch Dates", desc: "Estimated dispatch date is shown on each product & order confirmation." },
               { icon: CheckCircle2, title: "Status Updates", desc: "Receive email updates as your piece moves from loom to doorstep." },
-            ].map(({ icon: Icon, title, desc }) => (
+            ].filter(({ title }) => RAZORPAY_ENABLED || title !== "Full Online Payment").map(({ icon: Icon, title, desc }) => (
               <div key={title} className="bg-white/6 border border-white/15 rounded-2xl p-5">
                 <Icon size={20} className="text-[#e7cda0] mb-3" />
                 <h3 className="font-serif-display text-xl text-white">{title}</h3>
@@ -71,7 +80,7 @@ export default function PreOrdersPage() {
                     Est. Dispatch: <strong className="text-[#45151d]">{product.preorder_dispatch_date || "TBA"}</strong>
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium">
-                    Pre-Order · Full Payment
+                    {RAZORPAY_ENABLED ? "Pre-Order · Full Payment" : "Pre-Order · Checkout Paused"}
                   </span>
                 </div>
               </div>

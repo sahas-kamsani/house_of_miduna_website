@@ -8,6 +8,8 @@ import { useApp } from "@/lib/context";
 import { formatINR } from "@/lib/format";
 import type { Address, Order } from "@/lib/types";
 
+const RAZORPAY_ENABLED = process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === "true";
+
 export default function CheckoutPage() {
   const { cart, couponCode, setCouponCode, clearCart, user, toast } = useApp();
 
@@ -24,7 +26,7 @@ export default function CheckoutPage() {
 
   const [paymentMethod, setPaymentMethod] = useState<
     "razorpay_upi" | "razorpay_card" | "razorpay_netbanking" | "cod"
-  >("razorpay_upi");
+  >(RAZORPAY_ENABLED ? "razorpay_upi" : "cod");
   const [couponInput, setCouponInput] = useState(couponCode);
 
   const [quote, setQuote] = useState<any>(null);
@@ -37,6 +39,7 @@ export default function CheckoutPage() {
     payment: any;
   } | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const hasPreorderItems = cart.some((item) => item.is_preorder);
 
   useEffect(() => {
     trackEvent("checkout_start");
@@ -164,6 +167,14 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!RAZORPAY_ENABLED && hasPreorderItems) {
+      toast("Pre-orders are temporarily unavailable while online payments are paused.", "error");
+      return;
+    }
+    if (!RAZORPAY_ENABLED && paymentMethod !== "cod") {
+      toast("Online payments are currently unavailable. Please place a COD order instead.", "error");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await apiFetch<{ order: Order; payable_now: number; payment: any }>("/orders", {
@@ -382,13 +393,18 @@ export default function CheckoutPage() {
           {/* Payment Method */}
           <div className="bg-white rounded-2xl border border-[#e8e2d8] p-6 space-y-4">
             <h2 className="font-serif-display text-2xl">2. Payment Method</h2>
+            {!RAZORPAY_ENABLED && (
+              <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                Online payments are paused for now. Cash on Delivery is available for ready-to-ship items; pre-orders are temporarily unavailable.
+              </p>
+            )}
             <div className="grid sm:grid-cols-2 gap-3">
-              {[
+              {([
                 { id: "razorpay_upi", title: "UPI (GPay / PhonePe / Paytm)", sub: "Zero hassle instant confirmation", icon: Smartphone },
                 { id: "razorpay_card", title: "Debit / Credit Card", sub: "Visa, Mastercard, RuPay", icon: CreditCard },
                 { id: "razorpay_netbanking", title: "Net Banking", sub: "All major Indian banks", icon: ShieldCheck },
                 { id: "cod", title: "Cash on Delivery (COD)", sub: "₹49 handling fee · ready-to-ship only", icon: Truck },
-              ].map(({ id, title, sub, icon: Icon }) => (
+              ] as const).filter(({ id }) => RAZORPAY_ENABLED || id === "cod").map(({ id, title, sub, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -482,11 +498,13 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (!RAZORPAY_ENABLED && hasPreorderItems)}
               className="w-full h-12 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.6px] font-medium hover:bg-[#79152a] disabled:opacity-50 transition-colors"
             >
               {submitting
                 ? "Processing..."
+                : !RAZORPAY_ENABLED && hasPreorderItems
+                ? "Pre-Orders Temporarily Unavailable"
                 : paymentMethod === "cod"
                 ? `Place COD Order · ${formatINR(quote?.total_amount)}`
                 : `Pay ${formatINR(quote?.payable_now || quote?.total_amount)} Securely`}

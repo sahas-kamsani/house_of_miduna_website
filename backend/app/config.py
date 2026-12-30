@@ -61,6 +61,7 @@ class Config:
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "").strip()
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
     RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+    RAZORPAY_ENABLED = os.getenv("RAZORPAY_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 
     # Cloudflare R2 / AWS S3-compatible media storage (falls back to local disk when unset)
     S3_BUCKET = os.getenv("S3_BUCKET", "").strip()

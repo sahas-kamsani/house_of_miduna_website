@@ -40,6 +40,7 @@ def test_production_config_accepts_strong_secrets():
 
 def test_production_payment_order_requires_live_razorpay_credentials(app):
     app.config["FLASK_ENV"] = "production"
+    app.config["RAZORPAY_ENABLED"] = True
     app.config["RAZORPAY_KEY_ID"] = ""
     app.config["RAZORPAY_KEY_SECRET"] = ""
 
@@ -49,6 +50,7 @@ def test_production_payment_order_requires_live_razorpay_credentials(app):
 
 def test_production_rejects_razorpay_test_credentials(app):
     app.config["FLASK_ENV"] = "production"
+    app.config["RAZORPAY_ENABLED"] = True
     app.config["RAZORPAY_KEY_ID"] = "rzp_test_not_for_production"
     app.config["RAZORPAY_KEY_SECRET"] = "test-secret"
 
@@ -58,6 +60,9 @@ def test_production_rejects_razorpay_test_credentials(app):
 
 def test_production_payment_status_does_not_expose_demo_key(app, client):
     app.config["FLASK_ENV"] = "production"
+    app.config["RAZORPAY_ENABLED"] = False
+    app.config["RAZORPAY_KEY_ID"] = "rzp_live_not_enabled"
+    app.config["RAZORPAY_KEY_SECRET"] = "live-secret"
 
     health = client.get("/api/health").get_json()
     storefront = client.get("/api/storefront/config").get_json()
@@ -66,8 +71,19 @@ def test_production_payment_status_does_not_expose_demo_key(app, client):
     assert storefront["razorpay_key_id"] is None
 
 
+def test_production_order_creation_rejects_disabled_razorpay_even_with_live_keys(app):
+    app.config["FLASK_ENV"] = "production"
+    app.config["RAZORPAY_ENABLED"] = False
+    app.config["RAZORPAY_KEY_ID"] = "rzp_live_not_enabled"
+    app.config["RAZORPAY_KEY_SECRET"] = "live-secret"
+
+    with app.app_context(), pytest.raises(PaymentServiceError):
+        payments.create_payment_order(100, "HOM-TEST-ORDER")
+
+
 def test_production_razorpay_failure_does_not_create_simulated_order(app, monkeypatch):
     app.config["FLASK_ENV"] = "production"
+    app.config["RAZORPAY_ENABLED"] = True
     app.config["RAZORPAY_KEY_ID"] = "rzp_live_test"
     app.config["RAZORPAY_KEY_SECRET"] = "live-secret"
 
@@ -98,6 +114,7 @@ def test_simulated_payment_allowed_only_outside_production(app):
 def test_production_verification_requires_real_hmac_signature(app):
     secret = "live-secret"
     app.config["FLASK_ENV"] = "production"
+    app.config["RAZORPAY_ENABLED"] = True
     app.config["RAZORPAY_KEY_ID"] = "rzp_live_test"
     app.config["RAZORPAY_KEY_SECRET"] = secret
     order_id = "order_live_test"
@@ -228,6 +245,7 @@ def test_razorpay_webhook_verifies_signature_and_is_idempotent(app, client):
 
     # A signed event must still not settle simulated identifiers in production.
     app.config["FLASK_ENV"] = "production"
+    app.config["RAZORPAY_ENABLED"] = True
     app.config["RAZORPAY_KEY_ID"] = "rzp_live_test"
     app.config["RAZORPAY_KEY_SECRET"] = "live-secret"
     simulated_payload = json.dumps(

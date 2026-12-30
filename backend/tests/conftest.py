@@ -21,6 +21,7 @@ def app(tmp_path):
             "SMTP_HOST": "",
             "RAZORPAY_KEY_ID": "",
             "RAZORPAY_KEY_SECRET": "",
+            "RAZORPAY_ENABLED": False,
             "SHIPROCKET_EMAIL": "",
             "SHIPROCKET_PASSWORD": "",
             "GOOGLE_CLIENT_ID": "",

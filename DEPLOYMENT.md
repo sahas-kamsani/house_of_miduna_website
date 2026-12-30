@@ -3,6 +3,8 @@
 Since your domain is **already purchased**, follow these 7 steps in order to launch **House of Midhuna** live on your custom domain with HTTPS, PostgreSQL + Alembic migrations, live Razorpay Checkout + webhooks, Cloudflare R2 media storage, and Google Sign-In.
 
 > **Current deployment target: Hostinger VPS.** Use [the Hostinger VPS runbook](docs/HOSTINGER_VPS_DEPLOYMENT.md) for this workspace's chosen Ubuntu VPS setup. The Vercel + Render instructions below describe an alternative hosting architecture; do not combine its DNS records or environment settings with the Hostinger runbook.
+>
+> **Razorpay is deferred for the initial Hostinger launch.** Keep both Razorpay feature flags off; the storefront is COD-only for ready-to-ship products, and pre-orders remain unavailable until online payments are enabled in a later release.
 
 ---
 

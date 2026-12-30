@@ -4,7 +4,7 @@ This runbook deploys both the Next.js storefront and Flask API to one Hostinger 
 
 ## Launch gates
 
-- **Live checkout is fail-closed in this code version.** Production only accepts Razorpay live keys (`rzp_live_...`); without them the payment mode is `unavailable`, prepaid order creation returns HTTP 503, and simulated payment IDs/signatures cannot settle orders. Configure the live account and webhook only after Razorpay KYC and controlled verification.
+- **Razorpay is intentionally deferred.** The backend and frontend feature flags default to disabled. The storefront offers COD for ready-to-ship items only; pre-orders stay unavailable because they require online payment. Do not configure Razorpay keys or webhook secrets for this launch.
 - **Production uploads require a storage decision.** Configure Cloudflare R2/S3 before accepting admin uploads. Local-disk fallback is not covered by this setup and would require persistent storage plus backups.
 - **Do not run the demo seed.** It creates demonstration customer accounts and catalog data. Use the `create-admin` command below, then enter reviewed catalog and policy content through the admin UI.
 - Confirm DNS management and that `www.houseofmidhuna.com` should redirect to the apex domain. This runbook configures that redirect.
@@ -58,6 +58,7 @@ ADMIN_PASSWORD=<strong-unique-password>
 DATABASE_URL=postgresql://<db-user>:<url-encoded-password>@<db-host>:5432/<db-name>
 FRONTEND_URL=https://houseofmidhuna.com
 CORS_ORIGINS=https://houseofmidhuna.com,https://www.houseofmidhuna.com
+RAZORPAY_ENABLED=false
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
 RAZORPAY_WEBHOOK_SECRET=
@@ -76,6 +77,7 @@ Set the public frontend build configuration in `/var/www/houseofmidhuna/frontend
 ```ini
 NEXT_PUBLIC_API_URL=/api
 NEXT_PUBLIC_API_ORIGIN=http://127.0.0.1:5001
+NEXT_PUBLIC_RAZORPAY_ENABLED=false
 ```
 
 Add `NEXT_PUBLIC_GOOGLE_CLIENT_ID` or analytics identifiers only if configured. The API rewrite target is read at Next.js build time; rebuild after changing it. Then build as the service user:
@@ -141,10 +143,9 @@ The Nginx template redirects `www` to the apex and forwards requests through Nex
 
 Before announcing launch:
 
-- Check `https://houseofmidhuna.com/api/health`; expect `env: production`. `payments_mode: unavailable` is expected until valid live Razorpay keys are supplied; it must become `live` only with a complete `rzp_live_...` key pair. `storage_mode` should be `s3_r2` before enabling production media uploads.
+- Check `https://houseofmidhuna.com/api/health`; expect `env: production` and `payments_mode: unavailable` while Razorpay remains deferred. Verify checkout displays COD only for ready-to-ship products and blocks pre-orders. `storage_mode` should be `s3_r2` before enabling production media uploads.
 - Add R2/S3 credentials to the protected backend environment file, restart the backend, upload an image using the admin UI, and verify its public URL loads. Never use the local-disk fallback as the only copy of production media.
-- In Razorpay live settings, create a webhook for `https://houseofmidhuna.com/api/webhooks/razorpay` with the same secret in `RAZORPAY_WEBHOOK_SECRET`; subscribe to `payment.captured` and `order.paid`. Restart the backend after configuring the live key pair and webhook secret.
-- Test a controlled low-value real payment from checkout, verify the client signature and captured webhook, and verify invalid signatures, simulated IDs, and a provider outage do not confirm or create paid orders. Reconcile the payment in the Razorpay dashboard.
+- Test a COD order with a ready-to-ship product and confirm it is recorded as cash due on delivery. Do not attempt prepaid or pre-order checkout while Razorpay is disabled.
 - Review catalog, prices, inventory, policies, shipping charges, notification sender, admin access, and all checkout copy. Test admin/customer account flows and `/api/health` through both loopback and the public hostname.
 - Configure automated PostgreSQL backups and perform a restore test, plus monitoring/uptime alerts, OS security updates, and log review. `journalctl -u hom-backend -u hom-frontend` shows service logs.
 
@@ -159,3 +160,7 @@ npm run lint && npm run typecheck && npm run test
 ```
 
 For an update, preserve the current working commit, fetch/checkout the intended revision, install changed dependencies, apply migrations with `sudo systemctl start hom-migrate.service`, rebuild the frontend, then restart services. Do not downgrade application code across a non-backward-compatible migration; take a database backup before schema changes and keep a rollback commit ready.
+
+## Later: enable Razorpay in a separate release
+
+When ready to resume payment integration, complete Razorpay KYC and controlled tests first. Then set `RAZORPAY_ENABLED=true` in the protected backend environment and `NEXT_PUBLIC_RAZORPAY_ENABLED=true` in the frontend production environment, provide the live key ID, key secret, and webhook secret, rebuild the frontend, restart the backend, and verify the live order/signature/webhook flow before accepting prepaid orders. Never set only one feature flag: the backend flag remains the security boundary, while the frontend flag controls what shoppers see.

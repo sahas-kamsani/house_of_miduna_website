@@ -14,6 +14,8 @@ def _simulation_allowed() -> bool:
 
 
 def payment_mode() -> str:
+    if not current_app.config.get("RAZORPAY_ENABLED", False):
+        return "unavailable" if not _simulation_allowed() else "test_simulation"
     auth = _razorpay_auth()
     if auth and auth[0].startswith("rzp_live_"):
         return "live"
@@ -32,7 +34,10 @@ def _razorpay_auth():
 
 def create_payment_order(amount_inr: float, receipt: str, notes: dict | None = None):
     paise = int(round(amount_inr * 100))
-    auth = _razorpay_auth()
+    razorpay_enabled = bool(current_app.config.get("RAZORPAY_ENABLED", False))
+    if not razorpay_enabled and not _simulation_allowed():
+        raise PaymentServiceError("Razorpay payments are disabled in production.")
+    auth = _razorpay_auth() if razorpay_enabled else None
     if not _simulation_allowed() and (not auth or not auth[0].startswith("rzp_live_")):
         raise PaymentServiceError("Live Razorpay credentials are required for production payments.")
     if auth:
@@ -81,10 +86,12 @@ def create_payment_order(amount_inr: float, receipt: str, notes: dict | None = N
 
 
 def verify_payment_signature(order_id: str, payment_id: str, signature: str) -> bool:
-    auth = _razorpay_auth()
     is_simulated = order_id.startswith("order_sim_") or payment_id.startswith("pay_sim_")
     if is_simulated:
         return _simulation_allowed() and bool(order_id and payment_id)
+    if not current_app.config.get("RAZORPAY_ENABLED", False):
+        return False
+    auth = _razorpay_auth()
     if not auth:
         if not _simulation_allowed():
             return False
@@ -109,10 +116,12 @@ def verify_webhook_signature(raw_body: bytes, signature: str) -> bool:
 
 
 def initiate_refund(payment_id: str, amount_inr: float, reason: str = "Customer cancellation"):
-    auth = _razorpay_auth()
+    razorpay_enabled = bool(current_app.config.get("RAZORPAY_ENABLED", False))
+    auth = _razorpay_auth() if razorpay_enabled else None
     paise = int(round(amount_inr * 100))
     if not _simulation_allowed() and (
-        not auth
+        not razorpay_enabled
+        or not auth
         or not auth[0].startswith("rzp_live_")
         or not payment_id
         or payment_id.startswith("pay_sim_")
@@ -140,9 +149,12 @@ def initiate_refund(payment_id: str, amount_inr: float, reason: str = "Customer 
 
 
 def create_balance_payment_link(order_number: str, amount_inr: float, customer_name: str, email: str, phone: str):
-    auth = _razorpay_auth()
+    razorpay_enabled = bool(current_app.config.get("RAZORPAY_ENABLED", False))
+    auth = _razorpay_auth() if razorpay_enabled else None
     paise = int(round(amount_inr * 100))
-    if not _simulation_allowed() and (not auth or not auth[0].startswith("rzp_live_")):
+    if not _simulation_allowed() and (
+        not razorpay_enabled or not auth or not auth[0].startswith("rzp_live_")
+    ):
         raise PaymentServiceError("Razorpay credentials are required to create a production payment link.")
     if auth:
         try:
