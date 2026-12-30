@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Catalogue editor · House of Midhuna</title>
+    <link rel="icon" href="../assets/logo.png" />
+    <link rel="stylesheet" href="admin.css" />
+    <script defer src="../catalog.js"></script>
+    <script defer src="admin.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="../"><img src="../assets/logo.png" alt="" />House of Midhuna</a>
+        <a href="../#shop">View shop ↗</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <small>Store management</small>
+      <div class="bar heading">
+        <h1>Catalogue</h1>
+        <button id="review" disabled>Review changes</button>
+      </div>
+      <p>
+        This editor uses public product information. Changes stay in this tab until someone with
+        repository write access commits them on GitHub.
+      </p>
+      <div class="bar tools">
+        <input
+          type="search"
+          placeholder="Search by name or SKU"
+          aria-label="Search by name or SKU"
+          id="search"
+        />
+        <span id="summary" role="status">Loading products…</span>
+      </div>
+      <section id="products" aria-label="Products"></section>
+      <template id="row">
+        <article>
+          <img alt="" />
+          <div class="title">
+            <small></small>
+            <h2></h2>
+            <span class="sizes"></span>
+          </div>
+          <div class="stock"><strong></strong><span></span></div>
+          <button class="outline">Edit</button>
+        </article>
+      </template>
+    </main>
+    <dialog id="editor" aria-labelledby="title">
+      <form id="edit-form">
+        <small id="sku"></small>
+        <h2 id="title">Edit product</h2>
+        <label>Product name<input name="name" required maxlength="120" pattern=".*\S.*" /></label>
+        <label
+          >Price in ₹<input name="price" type="number" min="1" max="99999999" required
+        /></label>
+        <label>Availability<select name="status"></select></label>
+        <label
+          >Sizes, separated by commas<input
+            name="sizes"
+            required
+            maxlength="150"
+            pattern=".*[^,\s].*"
+        /></label>
+        <label
+          >Fabric and care<textarea name="fabric" rows="3" maxlength="500" required></textarea>
+        </label>
+        <div class="bar">
+          <button type="button" class="outline" data-close>Cancel</button
+          ><button>Save draft</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="publish" aria-labelledby="review-title">
+      <small>Unpublished draft</small>
+      <h2 id="review-title">Review changes</h2>
+      <div id="changes"></div>
+      <p>
+        Copy the full catalogue below. Open GitHub, replace the contents of
+        <code>pages-site/catalog.json</code> and review the diff. Commit to <code>main</code> to
+        update the shop.
+      </p>
+      <textarea id="output" readonly rows="4" aria-label="Full catalogue"></textarea>
+      <div class="bar">
+        <button id="copy">Copy catalogue</button>
+        <a
+          href="https://github.com/sahas-kamsani/house_of_miduna_website/edit/main/pages-site/catalog.json"
+          target="_blank"
+          rel="noopener"
+          >Open GitHub editor ↗</a
+        >
+      </div>
+      <p id="feedback" role="status"></p>
+      <button class="outline" data-close>Back to catalogue</button>
+    </dialog>
+  </body>
+</html>

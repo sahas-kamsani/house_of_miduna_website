@@ -1,0 +1,119 @@
+[
+  {
+    "id": 5,
+    "sku": "HOM-SAR-001",
+    "name": "Heritage Wine Kanjeevaram Saree",
+    "category": "Sarees",
+    "color": "Deep Wine",
+    "price": 8950,
+    "sizes": [
+      "Free Size"
+    ],
+    "status": "In stock",
+    "fabric": "100% Pure Kanjeevaram Mulberry Silk with tested antique gold zari. Dry clean only.",
+    "images": [
+      "assets/saree-kanjeevaram.jpg",
+      "assets/saree-rose-banarasi.jpg"
+    ]
+  },
+  {
+    "id": 1,
+    "sku": "HOM-FRK-001",
+    "name": "Vermilion Red Lotus Paithani Frock",
+    "category": "Frocks",
+    "color": "Vermilion Red",
+    "price": 3499,
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "status": "In stock",
+    "fabric": "Rich tissue-cotton silk blend with woven lotus motifs & peacock Paithani border. Dry clean only.",
+    "images": [
+      "assets/hom-red-lotus-front.jpg",
+      "assets/hom-red-lotus-back.jpg",
+      "assets/hom-red-lotus-collage.jpg"
+    ]
+  },
+  {
+    "id": 3,
+    "sku": "HOM-DRS-001",
+    "name": "Lime Yellow Embroidered Gather Dress",
+    "category": "Dresses",
+    "color": "Lime Yellow",
+    "price": 2499,
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "status": "In stock",
+    "fabric": "Pure breathable cotton-linen slub with soft mul lining & floral yoke embroidery. Cold gentle wash.",
+    "images": [
+      "assets/hom-lime-gather-front.jpg",
+      "assets/hom-lime-gather-flare.jpg",
+      "assets/hom-lime-gather-detail.jpg"
+    ]
+  },
+  {
+    "id": 6,
+    "sku": "HOM-SAR-002",
+    "name": "Rose-Wine Banarasi Organza Saree",
+    "category": "Sarees",
+    "color": "Rose Wine",
+    "price": 6900,
+    "sizes": [
+      "Free Size"
+    ],
+    "status": "Pre-order",
+    "fabric": "Handloom silk organza with fine gold zari motifs. Dry clean only.",
+    "images": [
+      "assets/saree-rose-banarasi.jpg",
+      "assets/saree-kanjeevaram.jpg"
+    ]
+  },
+  {
+    "id": 2,
+    "sku": "HOM-FRK-002",
+    "name": "Forest Green Lotus Paithani Frock",
+    "category": "Frocks",
+    "color": "Forest Green",
+    "price": 3699,
+    "sizes": [
+      "XS",
+      "S",
+      "M",
+      "L"
+    ],
+    "status": "Pre-order",
+    "fabric": "Handloom tissue-cotton silk with woven lotus butis & soft cotton lining. Dry clean only.",
+    "images": [
+      "assets/hom-forest-lotus-front.jpg",
+      "assets/hom-forest-lotus-flare.jpg"
+    ]
+  },
+  {
+    "id": 4,
+    "sku": "HOM-DRS-002",
+    "name": "Leaf Green Embroidered Gather Dress",
+    "category": "Dresses",
+    "color": "Leaf Green",
+    "price": 2499,
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL"
+    ],
+    "status": "In stock",
+    "fabric": "Soft handloom cotton-linen blend with hand-embroidered yoke & lining. Gentle wash or dry clean.",
+    "images": [
+      "assets/hom-leaf-gather-front.jpg",
+      "assets/hom-leaf-gather-flare.jpg"
+    ]
+  }
+]
