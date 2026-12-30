@@ -6,6 +6,7 @@
 
 ## Architecture & Documentation
 
+- **[Production Master Guide](docs/PRODUCTION_MASTER_GUIDE.md)** — **Start here for go-live:** complete built vs. missing inventory, PostgreSQL DB selection & connection guide, production RBAC roles & permissions matrix, and exact 7-step launch playbook
 - **[System Architecture & Tech Design](docs/ARCHITECTURE.md)** — Mermaid diagrams, ERD, Order/Inventory sequence, state machine, security controls & admin customisation matrix
 - **[REST API Reference](docs/API.md)** — All public, customer, checkout & admin endpoints
 - **[Testing, Linting & CI Guide](docs/TESTING_AND_CI.md)** — Local test/lint commands, CI gates on `main`, and pre-launch checklist
