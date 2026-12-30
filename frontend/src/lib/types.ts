@@ -129,6 +129,9 @@ export interface Product {
   is_preorder: boolean;
   preorder_dispatch_date?: string | null;
   preorder_advance_percent: number;
+  show_discount_badge?: boolean;
+  discount_badge_text?: string | null;
+  custom_badges?: string[];
   primary_image: string;
   media: ProductMedia[];
   total_stock: number;

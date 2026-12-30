@@ -284,6 +284,13 @@ def admin_create_product():
         is_preorder=bool(data.get("is_preorder", False)),
         preorder_dispatch_date=(data.get("preorder_dispatch_date") or "").strip() or None,
         preorder_advance_percent=100,
+        show_discount_badge=bool(data.get("show_discount_badge", True)),
+        discount_badge_text=(data.get("discount_badge_text") or "").strip()[:60] or None,
+        custom_badges_json=[
+            str(tag).strip()[:40]
+            for tag in (data.get("custom_badges") or [])
+            if str(tag).strip()
+        ][:6],
         media_json=media,
     )
     db.session.add(product)
@@ -341,9 +348,25 @@ def admin_update_product(product_id: int):
     if "size_chart" in data:
         product.size_chart_json = data["size_chart"]
 
-    for bfield in ["is_active", "is_new_arrival", "is_bestseller", "is_featured", "is_preorder"]:
+    for bfield in [
+        "is_active",
+        "is_new_arrival",
+        "is_bestseller",
+        "is_featured",
+        "is_preorder",
+        "show_discount_badge",
+    ]:
         if bfield in data:
             setattr(product, bfield, bool(data[bfield]))
+
+    if "discount_badge_text" in data:
+        product.discount_badge_text = (data.get("discount_badge_text") or "").strip()[:60] or None
+    if "custom_badges" in data and isinstance(data["custom_badges"], list):
+        product.custom_badges_json = [
+            str(tag).strip()[:40]
+            for tag in data["custom_badges"]
+            if str(tag).strip()
+        ][:6]
 
     if "variants" in data and isinstance(data["variants"], list):
         existing_by_id = {v.id: v for v in product.variants}

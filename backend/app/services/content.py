@@ -73,6 +73,11 @@ DEFAULT_SITE_CONTENT = {
     "youtube_url": "https://www.youtube.com/@Varshithagoud3107",
     "seo_title": "House of Midhuna | Dress Your Confidence",
     "seo_description": "Premium Indian women's ethnic wear — Kanjeevaram sarees, embroidered dresses, festive Paithani frocks, and limited pre-orders delivered across India.",
+    "badge_new_label": "New",
+    "badge_bestseller_label": "Bestseller",
+    "badge_preorder_label": "Pre-Order",
+    "badge_show_discount": True,
+    "badge_discount_format": "-{pct}%",
 }
 
 

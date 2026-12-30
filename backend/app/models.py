@@ -131,7 +131,10 @@ class Product(db.Model):
     is_featured = db.Column(db.Boolean, default=False)
     is_preorder = db.Column(db.Boolean, default=False, index=True)
     preorder_dispatch_date = db.Column(db.String(40), nullable=True)
-    preorder_advance_percent = db.Column(db.Integer, default=50)
+    preorder_advance_percent = db.Column(db.Integer, default=100)
+    show_discount_badge = db.Column(db.Boolean, default=True, nullable=False)
+    discount_badge_text = db.Column(db.String(60), nullable=True)
+    custom_badges_json = db.Column(db.JSON, nullable=False, default=list)
     media_json = db.Column(db.JSON, nullable=False, default=list)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
     updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -183,6 +186,9 @@ class Product(db.Model):
             "is_preorder": self.is_preorder,
             "preorder_dispatch_date": self.preorder_dispatch_date,
             "preorder_advance_percent": self.preorder_advance_percent,
+            "show_discount_badge": True if self.show_discount_badge is None else bool(self.show_discount_badge),
+            "discount_badge_text": self.discount_badge_text,
+            "custom_badges": list(self.custom_badges_json or []),
             "primary_image": primary_image,
             "media": media,
             "total_stock": total_stock,

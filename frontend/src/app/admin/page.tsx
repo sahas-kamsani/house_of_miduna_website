@@ -970,6 +970,9 @@ export default function AdminDashboardPage() {
                   is_preorder: false,
                   preorder_dispatch_date: "",
                   preorder_advance_percent: 100,
+                  show_discount_badge: true,
+                  discount_badge_text: "",
+                  custom_badges: [],
                   media: [],
                   variants: [
                     { size: "S", color: "Wine", color_hex: "#79152a", stock_qty: 8 },
@@ -1375,6 +1378,10 @@ export default function AdminDashboardPage() {
               ["youtube_url", "YouTube Channel URL"],
               ["seo_title", "Default SEO Title"],
               ["seo_description", "Default SEO Meta Description"],
+              ["badge_new_label", "Product Tag: New Label"],
+              ["badge_bestseller_label", "Product Tag: Bestseller Label"],
+              ["badge_preorder_label", "Product Tag: Pre-Order Label"],
+              ["badge_discount_format", "Discount Tag Format (e.g. -{pct}% or {pct}% OFF)"],
             ].map(([key, label]) => (
               <label key={key} className="block text-[10px] uppercase tracking-wider text-[#756e67]">
                 {label}
@@ -1385,6 +1392,15 @@ export default function AdminDashboardPage() {
                 />
               </label>
             ))}
+            <label className="md:col-span-2 flex items-center gap-2 text-xs text-[#2c2724] bg-[#f6f3ec] border border-[#e8e2d8] rounded-xl px-4 py-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={contentForm.badge_show_discount !== false}
+                onChange={(e) => setContentForm({ ...contentForm, badge_show_discount: e.target.checked })}
+                className="accent-[#79152a]"
+              />
+              Show discount percentage tag (e.g. <strong>-17%</strong>) globally on product cards with Compare-At price
+            </label>
             <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
               Hero Lead Description
               <textarea
@@ -1764,14 +1780,87 @@ export default function AdminDashboardPage() {
               <input placeholder="Care Instructions" value={editingProduct.care_instructions || ""} onChange={(e) => setEditingProduct({ ...editingProduct, care_instructions: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
             </div>
 
-            {/* Flags */}
-            <div className="flex flex-wrap gap-4 text-xs">
-              {["is_new_arrival", "is_bestseller", "is_featured", "is_preorder"].map((flag) => (
-                <label key={flag} className="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" checked={!!editingProduct[flag]} onChange={(e) => setEditingProduct({ ...editingProduct, [flag]: e.target.checked })} className="accent-[#79152a]" />
-                  {statusLabel(flag.replace("is_", ""))}
+            {/* Storefront Tags & Badges Editor (with live preview) */}
+            <div className="border-t border-[#e8e2d8] pt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] uppercase tracking-wider font-semibold text-[#45151d]">
+                  Storefront Tags &amp; Badges (e.g. NEW, BESTSELLER, -17%)
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {editingProduct.is_preorder && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#c79a52] text-white text-[9px] uppercase tracking-[1.1px]">
+                      {contentForm?.badge_preorder_label || "Pre-Order"}
+                    </span>
+                  )}
+                  {!editingProduct.is_preorder && editingProduct.is_new_arrival && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#79152a] text-white text-[9px] uppercase tracking-[1.1px]">
+                      {contentForm?.badge_new_label || "New"}
+                    </span>
+                  )}
+                  {editingProduct.is_bestseller && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#fbfaf7] border border-[#e8e2d8] text-[#45151d] text-[9px] uppercase tracking-[1.1px]">
+                      {contentForm?.badge_bestseller_label || "Bestseller"}
+                    </span>
+                  )}
+                  {editingProduct.show_discount_badge !== false && (() => {
+                    const cmp = Number(editingProduct.compare_at_price || 0);
+                    const bp = Number(editingProduct.base_price || 0);
+                    const pct = cmp > bp && bp > 0 ? Math.round(((cmp - bp) / cmp) * 100) : 0;
+                    const txt = (editingProduct.discount_badge_text || "").trim() || (pct > 0 ? (contentForm?.badge_discount_format || "-{pct}%").replace("{pct}", String(pct)) : "");
+                    return txt ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#2c2724] text-white text-[9px] uppercase tracking-[0.8px]">
+                        {txt}
+                      </span>
+                    ) : null;
+                  })()}
+                  {(editingProduct.custom_badges || []).filter(Boolean).map((tag: string) => (
+                    <span key={tag} className="px-2.5 py-0.5 rounded-full bg-[#45151d] text-[#e7cda0] text-[9px] uppercase tracking-[0.8px]">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 text-xs">
+                {["is_new_arrival", "is_bestseller", "is_featured", "is_preorder"].map((flag) => (
+                  <label key={flag} className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={!!editingProduct[flag]} onChange={(e) => setEditingProduct({ ...editingProduct, [flag]: e.target.checked })} className="accent-[#79152a]" />
+                    {statusLabel(flag.replace("is_", ""))}
+                  </label>
+                ))}
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editingProduct.show_discount_badge !== false}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, show_discount_badge: e.target.checked })}
+                    className="accent-[#79152a]"
+                  />
+                  Show Discount Tag
                 </label>
-              ))}
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  placeholder="Custom Promo/Discount Tag (e.g. 17% OFF, FESTIVE DEAL — blank = auto)"
+                  value={editingProduct.discount_badge_text || ""}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, discount_badge_text: e.target.value })}
+                  className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-xs"
+                />
+                <input
+                  placeholder="Extra Custom Tags (comma-separated, e.g. Pure Silk, Handloom)"
+                  value={Array.isArray(editingProduct.custom_badges) ? editingProduct.custom_badges.join(", ") : ""}
+                  onChange={(e) =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      custom_badges: e.target.value
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                  className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-xs"
+                />
+              </div>
             </div>
             {editingProduct.is_preorder && (
               <div>

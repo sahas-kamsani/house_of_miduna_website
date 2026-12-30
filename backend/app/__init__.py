@@ -14,6 +14,9 @@ def _ensure_sqlite_columns():
             ("product_variants", "low_stock_threshold", "INTEGER NOT NULL DEFAULT 3"),
             ("orders", "inventory_deducted", "BOOLEAN NOT NULL DEFAULT 0"),
             ("orders", "inventory_restored", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("products", "show_discount_badge", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("products", "discount_badge_text", "VARCHAR(60)"),
+            ("products", "custom_badges_json", "JSON DEFAULT '[]'"),
         ]
         with db.engine.begin() as conn:
             for table, column, ddl in migrations:

@@ -50,6 +50,42 @@ def test_cms_settings_affect_shipping_and_order_prefix(client, admin_headers):
     assert ov["kpis"]["low_stock_threshold"] == 6
 
 
+def test_editable_product_tags_and_global_badge_defaults(client, admin_headers):
+    # Global badge defaults via CMS
+    cms = client.put(
+        "/api/admin/content",
+        headers=admin_headers,
+        json={
+            "content": {
+                "badge_new_label": "Fresh Drop",
+                "badge_discount_format": "{pct}% OFF",
+                "badge_show_discount": True,
+            }
+        },
+    )
+    assert cms.status_code == 200
+    assert cms.get_json()["content"]["badge_new_label"] == "Fresh Drop"
+    assert cms.get_json()["content"]["badge_discount_format"] == "{pct}% OFF"
+
+    # Per-product discount badge text, toggle & custom tags
+    prods = client.get("/api/admin/products", headers=admin_headers).get_json()["products"]
+    pid = prods[0]["id"]
+    upd = client.put(
+        f"/api/admin/products/{pid}",
+        headers=admin_headers,
+        json={
+            "show_discount_badge": False,
+            "discount_badge_text": "FESTIVE DEAL",
+            "custom_badges": ["Pure Silk", "Limited Run"],
+        },
+    )
+    assert upd.status_code == 200
+    p = upd.get_json()["product"]
+    assert p["show_discount_badge"] is False
+    assert p["discount_badge_text"] == "FESTIVE DEAL"
+    assert p["custom_badges"] == ["Pure Silk", "Limited Run"]
+
+
 def test_upload_path_traversal_blocked(client, admin_headers):
     res = client.get("/api/uploads/../../config.py")
     assert res.status_code == 404

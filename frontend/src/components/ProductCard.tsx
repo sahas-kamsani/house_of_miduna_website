@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Heart, MessageCircle, Star } from "lucide-react";
 import { useApp } from "@/lib/context";
@@ -8,9 +8,57 @@ import { buildWhatsAppLink, formatINR } from "@/lib/format";
 import { apiFetch, trackEvent } from "@/lib/api";
 import type { Product } from "@/lib/types";
 
+interface BadgeDefaults {
+  badge_new_label: string;
+  badge_bestseller_label: string;
+  badge_preorder_label: string;
+  badge_show_discount: boolean;
+  badge_discount_format: string;
+}
+
+const DEFAULT_BADGES: BadgeDefaults = {
+  badge_new_label: "New",
+  badge_bestseller_label: "Bestseller",
+  badge_preorder_label: "Pre-Order",
+  badge_show_discount: true,
+  badge_discount_format: "-{pct}%",
+};
+
+let cachedBadgePromise: Promise<BadgeDefaults> | null = null;
+
+function loadGlobalBadges(): Promise<BadgeDefaults> {
+  if (!cachedBadgePromise) {
+    cachedBadgePromise = fetch("/api/content")
+      .then((r) => r.json())
+      .then((d) => {
+        const c = d?.content || {};
+        return {
+          badge_new_label: c.badge_new_label || DEFAULT_BADGES.badge_new_label,
+          badge_bestseller_label: c.badge_bestseller_label || DEFAULT_BADGES.badge_bestseller_label,
+          badge_preorder_label: c.badge_preorder_label || DEFAULT_BADGES.badge_preorder_label,
+          badge_show_discount: c.badge_show_discount !== false,
+          badge_discount_format: c.badge_discount_format || DEFAULT_BADGES.badge_discount_format,
+        };
+      })
+      .catch(() => DEFAULT_BADGES);
+  }
+  return cachedBadgePromise;
+}
+
 export default function ProductCard({ product }: { product: Product }) {
   const { wishlistIds, toggleWishlist } = useApp();
+  const [badges, setBadges] = useState<BadgeDefaults>(DEFAULT_BADGES);
   const inWishlist = wishlistIds.includes(product.id);
+
+  useEffect(() => {
+    let active = true;
+    loadGlobalBadges().then((b) => {
+      if (active) setBadges(b);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const discount =
     product.compare_at_price && product.compare_at_price > product.base_price
@@ -20,6 +68,16 @@ export default function ProductCard({ product }: { product: Product }) {
             100
         )
       : 0;
+
+  const customDiscountText = (product.discount_badge_text || "").trim();
+  const showDiscountPill =
+    badges.badge_show_discount &&
+    product.show_discount_badge !== false &&
+    (Boolean(customDiscountText) || discount > 0);
+  const discountLabel = customDiscountText
+    ? customDiscountText
+    : badges.badge_discount_format.replace("{pct}", String(discount));
+  const extraTags = (product.custom_badges || []).filter(Boolean);
 
   const waMessage = `Hi House of Midhuna, I would like to ${
     product.is_preorder ? "pre-order" : "order"
@@ -36,28 +94,36 @@ export default function ProductCard({ product }: { product: Product }) {
           />
         </Link>
 
-        {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none">
-          {product.is_preorder && (
+        {/* Badges (editable globally in CMS & per product in Admin) */}
+        <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none">
+          {product.is_preorder && badges.badge_preorder_label && (
             <span className="px-2.5 py-1 rounded-full bg-[#c79a52] text-white text-[9px] uppercase tracking-[1.2px] font-medium shadow-sm">
-              Pre-Order
+              {badges.badge_preorder_label}
             </span>
           )}
-          {!product.is_preorder && product.is_new_arrival && (
+          {!product.is_preorder && product.is_new_arrival && badges.badge_new_label && (
             <span className="px-2.5 py-1 rounded-full bg-[#79152a] text-white text-[9px] uppercase tracking-[1.2px] font-medium shadow-sm">
-              New
+              {badges.badge_new_label}
             </span>
           )}
-          {product.is_bestseller && (
+          {product.is_bestseller && badges.badge_bestseller_label && (
             <span className="px-2.5 py-1 rounded-full bg-[#fbfaf7]/95 text-[#45151d] text-[9px] uppercase tracking-[1.2px] font-medium shadow-sm">
-              Bestseller
+              {badges.badge_bestseller_label}
             </span>
           )}
-          {discount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-[#2c2724]/85 text-white text-[9px] tracking-wide">
-              -{discount}%
+          {showDiscountPill && (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#2c2724]/85 text-white text-[9px] uppercase tracking-[0.8px]">
+              {discountLabel}
             </span>
           )}
+          {extraTags.map((tag) => (
+            <span
+              key={tag}
+              className="px-2.5 py-0.5 rounded-full bg-[#45151d]/90 text-[#e7cda0] text-[9px] uppercase tracking-[0.8px] shadow-sm"
+            >
+              {tag}
+            </span>
+          ))}
         </div>
 
         {/* Wishlist button */}
