@@ -870,6 +870,83 @@ renderProducts();
 renderCart();
 renderWishlist();
 
+// Google Sign-In on GitHub Pages
+const GOOGLE_CLIENT_ID = "577380191299-oldms5vmkh3s2jdqj62u67cfl3uumh37.apps.googleusercontent.com";
+let pgUser = loadLS("hom_pg_user", null);
+
+function decodeJwtPayload(token) {
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(decodeURIComponent(atob(base64).split("").map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")));
+  } catch {
+    return null;
+  }
+}
+
+function syncAccountModal() {
+  const out = document.getElementById("acc-logged-out");
+  const inn = document.getElementById("acc-logged-in");
+  if (!out || !inn) return;
+  if (pgUser) {
+    out.hidden = true;
+    inn.hidden = false;
+    document.getElementById("acc-name").textContent = pgUser.name || "Member";
+    document.getElementById("acc-email").textContent = pgUser.email || "";
+    if (pgUser.picture) document.getElementById("acc-avatar").src = pgUser.picture;
+  } else {
+    out.hidden = false;
+    inn.hidden = true;
+    renderPgGoogleButton();
+  }
+}
+
+function renderPgGoogleButton() {
+  const holder = document.getElementById("pg-google-btn");
+  if (!holder || !window.google?.accounts?.id) return;
+  window.google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: (res) => {
+      if (!res?.credential) return;
+      const info = decodeJwtPayload(res.credential);
+      if (!info?.email) { toast("Could not read Google account."); return; }
+      pgUser = { name: info.name, email: info.email, picture: info.picture };
+      saveLS("hom_pg_user", pgUser);
+      syncAccountModal();
+      toast(`Welcome, ${pgUser.name}!`);
+    },
+  });
+  holder.innerHTML = "";
+  window.google.accounts.id.renderButton(holder, {
+    theme: "outline",
+    size: "large",
+    shape: "pill",
+    width: 300,
+    text: "continue_with",
+  });
+}
+
+// Re-bind account icon to open Account/Google Sign-In modal
+document.getElementById("open-track")?.addEventListener("click", (e) => {
+  e.stopImmediatePropagation();
+  syncAccountModal();
+  document.getElementById("account-modal").hidden = false;
+}, true);
+document.getElementById("acc-go-track")?.addEventListener("click", () => {
+  document.getElementById("account-modal").hidden = true;
+  document.getElementById("track-modal").hidden = false;
+});
+document.getElementById("acc-view-orders")?.addEventListener("click", () => {
+  document.getElementById("account-modal").hidden = true;
+  document.getElementById("track-modal").hidden = false;
+});
+document.getElementById("acc-signout")?.addEventListener("click", () => {
+  pgUser = null;
+  saveLS("hom_pg_user", null);
+  syncAccountModal();
+  toast("Signed out");
+});
+window.addEventListener("load", () => setTimeout(renderPgGoogleButton, 300));
+
 // Admin button is hidden from all public users.
 // Open privately via URL ?admin=1 (or #admin) OR keyboard shortcut Cmd/Ctrl + Shift + A.
 const openAdminModal = () => {
