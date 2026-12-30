@@ -533,13 +533,15 @@ document.getElementById("open-admin-mobile")?.addEventListener("click", () => {
   document.getElementById("admin-modal").hidden = false;
 });
 
-// Luxury Cursor-Hover Trail + Interactive Card Spotlight (desktop mouse only)
+// Everywhere Animated Luxury Cursor: rotating gold halo + sparkle trail + click ripple
 if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
   const dot = document.getElementById("hom-cursor-dot");
   const ring = document.getElementById("hom-cursor-ring");
   if (dot && ring) {
     let tx = -100, ty = -100, rx = -100, ry = -100;
+    let lastSpark = 0;
     const INTERACTIVE = "a, button, summary, input, select, textarea, .product-media, .category-card, .look, .yt-theme, .short-card";
+
     window.addEventListener("mousemove", (e) => {
       tx = e.clientX;
       ty = e.clientY;
@@ -547,6 +549,20 @@ if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
       dot.style.top = ty + "px";
       dot.classList.add("visible");
       ring.classList.add("visible");
+
+      // Spawn subtle golden sparkle particles anywhere cursor moves
+      const now = performance.now();
+      if (document.documentElement.classList.contains("motion") && now - lastSpark > 42) {
+        lastSpark = now;
+        const spark = document.createElement("span");
+        spark.className = "hom-cursor-spark";
+        const jx = (Math.random() - 0.5) * 14;
+        const jy = (Math.random() - 0.5) * 14;
+        spark.style.left = tx + jx + "px";
+        spark.style.top = ty + jy + "px";
+        document.body.appendChild(spark);
+        setTimeout(() => spark.remove(), 760);
+      }
 
       // Spotlight glow inside cards under cursor
       const card = e.target.closest(".product-card, .category-card, .yt-theme, .look, .logo-frame");
@@ -561,6 +577,17 @@ if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
       dot.classList.toggle("hover", hoverable);
       ring.classList.toggle("hover", hoverable);
     }, { passive: true });
+
+    // Expanding gold ripple on click anywhere on the page
+    window.addEventListener("mousedown", (e) => {
+      if (!document.documentElement.classList.contains("motion")) return;
+      const ripple = document.createElement("span");
+      ripple.className = "hom-cursor-ripple";
+      ripple.style.left = e.clientX + "px";
+      ripple.style.top = e.clientY + "px";
+      document.body.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 580);
+    });
 
     document.addEventListener("mouseleave", () => {
       dot.classList.remove("visible");

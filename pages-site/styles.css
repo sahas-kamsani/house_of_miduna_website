@@ -327,29 +327,69 @@ table.adm th{background:var(--off);font-size:9.5px;text-transform:uppercase;lett
 .logo-frame{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s ease}
 .logo-frame:hover{box-shadow:0 28px 65px rgba(121,21,42,.16)}
 
-/* Custom Gold Halo Trailing Cursor (desktop mouse only) */
-.hom-cursor-dot,.hom-cursor-ring{display:none}
+/* Everywhere Animated Luxury Cursor (desktop mouse only) */
+.hom-cursor-dot,.hom-cursor-ring,.hom-cursor-spark,.hom-cursor-ripple{display:none}
+@keyframes homCursorSpin{
+  from{transform:translate(-50%,-50%) rotate(0deg)}
+  to{transform:translate(-50%,-50%) rotate(360deg)}
+}
+@keyframes homSparkFade{
+  0%{opacity:.95;transform:translate(-50%,-50%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,calc(-50% - 14px)) scale(0.15)}
+}
+@keyframes homRippleOut{
+  0%{opacity:.85;width:12px;height:12px}
+  100%{opacity:0;width:68px;height:68px}
+}
 @media(pointer:fine){
+  html.motion body{cursor:none}
+  html.motion a,html.motion button,html.motion summary,html.motion select,html.motion label{cursor:none}
+  html.motion input,html.motion textarea{cursor:text}
   html.motion .hom-cursor-dot,
   html.motion .hom-cursor-ring{
-    display:block;position:fixed;left:0;top:0;pointer-events:none;z-index:200;
-    transform:translate(-50%,-50%);border-radius:50%;opacity:0;
-    transition:opacity .25s ease,width .25s ease,height .25s ease,background-color .25s ease,border-color .25s ease;
+    display:block;position:fixed;left:0;top:0;pointer-events:none;z-index:9999;
+    border-radius:50%;opacity:0;
+    transition:opacity .2s ease,width .22s ease,height .22s ease,background-color .22s ease,border-color .22s ease,box-shadow .22s ease;
   }
   html.motion .hom-cursor-dot{
-    width:6px;height:6px;background:var(--wine);
+    width:9px;height:9px;background:var(--wine);
+    border:1.5px solid #fff;
+    box-shadow:0 0 10px rgba(199,154,82,.9),0 0 18px rgba(121,21,42,.55);
+    transform:translate(-50%,-50%);
   }
   html.motion .hom-cursor-ring{
-    width:32px;height:32px;border:1.5px solid rgba(199,154,82,.75);background:rgba(199,154,82,.05);
+    width:38px;height:38px;
+    border:1.5px dashed rgba(199,154,82,.92);
+    background:radial-gradient(circle,rgba(199,154,82,.14),transparent 65%);
+    box-shadow:0 0 14px rgba(199,154,82,.35);
+    animation:homCursorSpin 6s linear infinite;
   }
   html.motion .hom-cursor-ring.hover{
-    width:54px;height:54px;border-color:var(--wine);background:rgba(121,21,42,.08);
+    width:58px;height:58px;
+    border:1.8px solid var(--wine);
+    background:radial-gradient(circle,rgba(199,154,82,.26),rgba(121,21,42,.08));
+    box-shadow:0 0 22px rgba(121,21,42,.38);
+    animation-duration:3s;
   }
   html.motion .hom-cursor-dot.hover{
-    width:8px;height:8px;background:var(--gold);
+    width:11px;height:11px;background:var(--gold);border-color:#fff;
   }
   html.motion .hom-cursor-dot.visible,
   html.motion .hom-cursor-ring.visible{opacity:1}
+  html.motion .hom-cursor-spark{
+    display:block;position:fixed;pointer-events:none;z-index:9998;
+    width:6px;height:6px;border-radius:50%;
+    background:radial-gradient(circle,#fff 0%,#e7cda0 45%,var(--gold) 100%);
+    box-shadow:0 0 8px rgba(199,154,82,.9);
+    animation:homSparkFade .75s cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  html.motion .hom-cursor-ripple{
+    display:block;position:fixed;pointer-events:none;z-index:9997;
+    transform:translate(-50%,-50%);border-radius:50%;
+    border:1.5px solid var(--gold);
+    box-shadow:0 0 12px rgba(199,154,82,.5);
+    animation:homRippleOut .55s ease-out forwards;
+  }
 }
 
 @media(prefers-reduced-motion:reduce){
