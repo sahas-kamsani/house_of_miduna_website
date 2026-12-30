@@ -16,5 +16,7 @@ backend/instance/*.db
 backend/instance/uploads/*
 
 # OS / Misc
+.env.production
+backups/
 .DS_Store
 *.log

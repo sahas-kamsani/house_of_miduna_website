@@ -6,6 +6,7 @@
 
 ## Architecture & Documentation
 
+- **[Hostinger VPS Deployment Guide](docs/HOSTINGER_VPS_DEPLOY.md)** — **Self-hosting `houseofmidhuna.com` on Hostinger Ubuntu VPS** via Docker Compose, PostgreSQL 16, Gunicorn, Next.js standalone & Caddy automatic SSL
 - **[Production Master Guide](docs/PRODUCTION_MASTER_GUIDE.md)** — **Start here for go-live:** complete built vs. missing inventory, PostgreSQL DB selection & connection guide, production RBAC roles & permissions matrix, and exact 7-step launch playbook
 - **[System Architecture & Tech Design](docs/ARCHITECTURE.md)** — Mermaid diagrams, ERD, Order/Inventory sequence, state machine, security controls & admin customisation matrix
 - **[REST API Reference](docs/API.md)** — All public, customer, checkout & admin endpoints
