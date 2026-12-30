@@ -12,9 +12,7 @@
   <script>
     (function () {
       var on = true;
-      try {
-        if (localStorage.getItem("hom-animations") === "off") on = false;
-      } catch (e) {}
+      try { if (localStorage.getItem("hom-animations") === "off") on = false; } catch (e) {}
       if (on) document.documentElement.classList.add("motion");
     })();
   </script>
@@ -23,7 +21,7 @@
   <div class="top-bar">
     <span>Delivery across India · 10–15 days</span>
     <span class="top-dot"></span>
-    <span>Sarees · Dresses · Frocks · Pre-Orders</span>
+    <span>Free shipping ₹3,999+ · Code: <strong>MIDHUNA10</strong></span>
     <span class="top-dot"></span>
     <a href="https://wa.me/919398062893" target="_blank" rel="noopener">WhatsApp us</a>
   </div>
@@ -37,43 +35,52 @@
           <span class="brand-by">Dress Your Confidence</span>
         </span>
       </a>
-      <button class="nav-toggle" aria-label="Open menu" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
       <nav class="site-nav" id="site-nav">
         <a href="#home">Home</a>
-        <a href="#collections">Collections</a>
+        <a href="#collections">Shop</a>
         <a href="#categories">Categories</a>
         <a href="#youtube">YouTube</a>
         <a href="#about">About</a>
         <a href="#lookbook">Lookbook</a>
         <a href="#faq">FAQ</a>
         <a href="#contact">Contact</a>
-        <a href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20order" class="nav-cta" target="_blank" rel="noopener">Shop on WhatsApp</a>
       </nav>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="open-track" title="Track Order" aria-label="Track Order">Track</button>
+        <button type="button" class="icon-btn" id="open-wishlist" title="Wishlist" aria-label="Wishlist">
+          ♥ <span class="badge" id="wish-count">0</span>
+        </button>
+        <button type="button" class="icon-btn" id="open-cart" title="Shopping Bag" aria-label="Shopping Bag">
+          Bag <span class="badge wine" id="cart-count">0</span>
+        </button>
+        <button type="button" class="icon-btn admin-pill" id="open-admin" title="Store Admin" aria-label="Admin">Admin</button>
+        <button class="nav-toggle" aria-label="Open menu" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
     </div>
   </header>
 
   <main>
     <!-- 1. HERO -->
     <section class="hero" id="home">
-      <div class="hero-ornament" aria-hidden="true"></div>
       <div class="hero-content">
         <p class="eyebrow">House of Midhuna</p>
         <h1><span class="line">Dress Your</span> <span class="line"><em>Confidence</em></span></h1>
         <p class="hero-sub">Wear who you are — beautifully.</p>
         <p class="hero-lead">
-          Ethnic wear, western styles, fusion looks, and daily essentials —
+          Ethnic wear, sarees, flowing dresses, festive frocks &amp; limited-loom pre-orders —
           designed for women who want elegance that travels with them, wherever they are.
         </p>
         <div class="hero-actions">
-          <a href="#collections" class="btn btn-primary">Explore Collections</a>
-          <a href="https://wa.me/919398062893" class="btn btn-ghost" target="_blank" rel="noopener">Chat on WhatsApp</a>
+          <a href="#collections" class="btn btn-primary">Shop Collection</a>
+          <button type="button" class="btn btn-ghost" id="hero-preorder-btn">Pre-Order Edit</button>
+          <a href="https://wa.me/919398062893" class="btn btn-wa" target="_blank" rel="noopener">WhatsApp</a>
         </div>
         <div class="hero-trust">
           <div><strong>4</strong><span>Style worlds</span></div>
           <div><strong>10–15d</strong><span>India delivery</span></div>
-          <div><strong>1:1</strong><span>Personal styling</span></div>
+          <div><strong>50%</strong><span>Pre-order advance</span></div>
         </div>
       </div>
       <div class="hero-aside">
@@ -93,18 +100,18 @@
         <span>Sarees</span><span class="dot"></span>
         <span>Dresses</span><span class="dot"></span>
         <span>Frocks</span><span class="dot"></span>
-        <span>Pre-Orders</span><span class="dot"></span>
-        <span>Ethnic Wear</span><span class="dot"></span>
-        <span>Fashion · Beauty · Travel</span><span class="dot"></span>
+        <span>Pre-Orders (50% Advance)</span><span class="dot"></span>
+        <span>Free Shipping ₹3,999+</span><span class="dot"></span>
+        <span>Code: MIDHUNA10</span><span class="dot"></span>
         <span>@Varshithagoud3107</span><span class="dot"></span>
         <span>Dress Your Confidence</span><span class="dot"></span>
         <span>New Arrivals</span><span class="dot"></span>
         <span>Sarees</span><span class="dot"></span>
         <span>Dresses</span><span class="dot"></span>
         <span>Frocks</span><span class="dot"></span>
-        <span>Pre-Orders</span><span class="dot"></span>
-        <span>Ethnic Wear</span><span class="dot"></span>
-        <span>Fashion · Beauty · Travel</span><span class="dot"></span>
+        <span>Pre-Orders (50% Advance)</span><span class="dot"></span>
+        <span>Free Shipping ₹3,999+</span><span class="dot"></span>
+        <span>Code: MIDHUNA10</span><span class="dot"></span>
         <span>@Varshithagoud3107</span><span class="dot"></span>
         <span>Dress Your Confidence</span><span class="dot"></span>
       </div>
@@ -115,125 +122,63 @@
       <div class="section-head">
         <p class="eyebrow">Discover</p>
         <h2>What we offer</h2>
-        <p class="section-lead">Four worlds of style — one house of confidence.</p>
+        <p class="section-lead">Four worlds of style — click any category to filter the shop.</p>
       </div>
       <div class="category-grid">
-        <a href="#collections" class="category-card c1">
-          <img src="assets/hom-red-lotus-front.jpg" alt="Ethnic Wear &amp; Sarees" />
+        <button type="button" class="category-card c1 cat-jump" data-filter="Sarees">
+          <img src="assets/saree-kanjeevaram.jpg" alt="Sarees" />
           <span class="cat-label">01</span>
-          <h3>Ethnic Wear &amp; Sarees</h3>
-          <p>Festive Paithani borders, lotus motifs &amp; celebration-ready drapes.</p>
-        </a>
-        <a href="#collections" class="category-card c2">
-          <img src="assets/hom-lime-gather-front.jpg" alt="Daily Dresses" />
+          <h3>Sarees</h3>
+          <p>Heirloom Kanjeevaram &amp; Banarasi organza silk drapes.</p>
+        </button>
+        <button type="button" class="category-card c2 cat-jump" data-filter="Dresses">
+          <img src="assets/hom-lime-gather-front.jpg" alt="Dresses" />
           <span class="cat-label">02</span>
-          <h3>Daily Dresses</h3>
+          <h3>Dresses</h3>
           <p>Airy cotton-linen pleated dresses with floral yoke embroidery.</p>
-        </a>
-        <a href="#collections" class="category-card c3">
-          <img src="assets/hom-forest-lotus-front.jpg" alt="Festive Frocks" />
+        </button>
+        <button type="button" class="category-card c3 cat-jump" data-filter="Frocks">
+          <img src="assets/hom-red-lotus-front.jpg" alt="Frocks" />
           <span class="cat-label">03</span>
-          <h3>Festive Frocks</h3>
-          <p>East meets west — statement pleated frocks with woven borders.</p>
-        </a>
-        <a href="#collections" class="category-card c4">
-          <img src="assets/hom-leaf-gather-front.jpg" alt="Pre-Order Edit" />
+          <h3>Frocks</h3>
+          <p>Festive lotus-motif pleated frocks with woven Paithani borders.</p>
+        </button>
+        <button type="button" class="category-card c4 cat-jump" data-filter="Pre-Order">
+          <img src="assets/hom-forest-lotus-front.jpg" alt="Pre-Orders" />
           <span class="cat-label">04</span>
           <h3>Pre-Order Edit</h3>
           <p>Reserve limited-run pieces with 50% advance booking.</p>
-        </a>
+        </button>
       </div>
     </section>
 
-    <!-- 4. FEATURED COLLECTIONS -->
+    <!-- 4. INTERACTIVE SHOP -->
     <section class="collections" id="collections">
       <div class="section-head split-head">
         <div>
-          <p class="eyebrow">Shop</p>
+          <p class="eyebrow">Interactive Store</p>
           <h2>Featured <em>collections</em></h2>
-          <p class="section-lead">Handpicked edits — order via WhatsApp for sizes, colours &amp; shipping.</p>
+          <p class="section-lead">Filter, check PIN delivery, add to bag, apply coupons, checkout or order on WhatsApp.</p>
         </div>
-        <a class="arrow-link" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20what%27s%20new%20this%20week%3F" target="_blank" rel="noopener">Ask what's new &rarr;</a>
+        <div class="shop-controls">
+          <input type="search" id="search-input" placeholder="Search styles or fabrics..." class="ctrl-input" />
+          <select id="sort-select" class="ctrl-select">
+            <option value="featured">Sort: Featured</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+          </select>
+        </div>
       </div>
-      <div class="card-grid" id="product-grid">
-        <article class="product-card" data-gallery='["assets/hom-red-lotus-front.jpg","assets/hom-red-lotus-back.jpg","assets/hom-red-lotus-collage.jpg"]' data-name="Vermilion Red Lotus Paithani Frock" data-price="₹3,499" data-desc="Statement vermilion red silk pleated frock dotted with woven lotus motifs, wide peacock Paithani border &amp; tailored tie-back.">
-          <div class="product-media">
-            <img src="assets/hom-red-lotus-front.jpg" alt="Vermilion Red Lotus Paithani Frock" />
-            <span class="product-tag">New · Bestseller</span>
-            <button type="button" class="product-peek open-gallery">View Photos (3)</button>
-          </div>
-          <div class="product-body">
-            <h3>Vermilion Red Lotus Paithani Frock</h3>
-            <p class="price">₹3,499 <small>S · M · L · XL</small></p>
-            <a class="enquire-link" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20order%20Vermilion%20Red%20Lotus%20Paithani%20Frock%20(%E2%82%B93%2C499)" target="_blank" rel="noopener">Order <small>WhatsApp</small></a>
-          </div>
-        </article>
 
-        <article class="product-card" data-gallery='["assets/hom-forest-lotus-front.jpg","assets/hom-forest-lotus-flare.jpg"]' data-name="Forest Green Lotus Paithani Frock" data-price="₹3,699" data-desc="Deep forest green festive frock with scattered colourful lotus weaves &amp; antique-gold peacock border. Pre-order open with 50% advance.">
-          <div class="product-media">
-            <img src="assets/hom-forest-lotus-front.jpg" alt="Forest Green Lotus Paithani Frock" />
-            <span class="product-tag gold">Pre-Order · 50% Advance</span>
-            <button type="button" class="product-peek open-gallery">View Photos (2)</button>
-          </div>
-          <div class="product-body">
-            <h3>Forest Green Lotus Paithani Frock</h3>
-            <p class="price">₹3,699 <small>XS · S · M · L</small></p>
-            <a class="enquire-link" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20pre-order%20Forest%20Green%20Lotus%20Paithani%20Frock%20(%E2%82%B93%2C699)" target="_blank" rel="noopener">Pre-Order <small>WhatsApp</small></a>
-          </div>
-        </article>
-
-        <article class="product-card" data-gallery='["assets/hom-lime-gather-front.jpg","assets/hom-lime-gather-flare.jpg","assets/hom-lime-gather-detail.jpg"]' data-name="Lime Yellow Embroidered Gather Dress" data-price="₹2,499" data-desc="Sunlit lime yellow pleated dress with scalloped neckline &amp; delicate floral yoke embroidery. Breathable cotton-linen slub.">
-          <div class="product-media">
-            <img src="assets/hom-lime-gather-front.jpg" alt="Lime Yellow Embroidered Gather Dress" />
-            <span class="product-tag">New · Daily Luxe</span>
-            <button type="button" class="product-peek open-gallery">View Photos (3)</button>
-          </div>
-          <div class="product-body">
-            <h3>Lime Yellow Embroidered Gather Dress</h3>
-            <p class="price">₹2,499 <small>XS · S · M · L · XL</small></p>
-            <a class="enquire-link" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20order%20Lime%20Yellow%20Embroidered%20Gather%20Dress%20(%E2%82%B92%2C499)" target="_blank" rel="noopener">Order <small>WhatsApp</small></a>
-          </div>
-        </article>
-
-        <article class="product-card" data-gallery='["assets/hom-leaf-gather-front.jpg","assets/hom-leaf-gather-flare.jpg"]' data-name="Leaf Green Embroidered Gather Dress" data-price="₹2,499" data-desc="Vibrant leaf green gathered dress with dainty floral beadwork across the yoke &amp; airy three-quarter sleeves.">
-          <div class="product-media">
-            <img src="assets/hom-leaf-gather-front.jpg" alt="Leaf Green Embroidered Gather Dress" />
-            <span class="product-tag">Bestseller</span>
-            <button type="button" class="product-peek open-gallery">View Photos (2)</button>
-          </div>
-          <div class="product-body">
-            <h3>Leaf Green Embroidered Gather Dress</h3>
-            <p class="price">₹2,499 <small>S · M · L · XL</small></p>
-            <a class="enquire-link" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20order%20Leaf%20Green%20Embroidered%20Gather%20Dress%20(%E2%82%B92%2C499)" target="_blank" rel="noopener">Order <small>WhatsApp</small></a>
-          </div>
-        </article>
-
-        <article class="product-card" data-gallery='["assets/saree-kanjeevaram.jpg","assets/saree-rose-banarasi.jpg"]' data-name="Heritage Wine Kanjeevaram Saree" data-price="₹8,950" data-desc="Luminous deep burgundy Kanjeevaram silk saree finished with antique gold zari border and woven pallu.">
-          <div class="product-media">
-            <img src="assets/saree-kanjeevaram.jpg" alt="Heritage Wine Kanjeevaram Saree" />
-            <span class="product-tag">Saree</span>
-            <button type="button" class="product-peek open-gallery">View Photos (2)</button>
-          </div>
-          <div class="product-body">
-            <h3>Heritage Wine Kanjeevaram Saree</h3>
-            <p class="price">₹8,950 <small>Free Size</small></p>
-            <a class="enquire-link" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20order%20Heritage%20Wine%20Kanjeevaram%20Saree%20(%E2%82%B98%2C950)" target="_blank" rel="noopener">Order <small>WhatsApp</small></a>
-          </div>
-        </article>
-
-        <article class="product-card" data-gallery='["assets/saree-rose-banarasi.jpg","assets/saree-kanjeevaram.jpg"]' data-name="Rose-Wine Banarasi Organza Saree" data-price="₹6,900" data-desc="Feather-light Banarasi organza saree in rose-wine with delicate floral zari butis. Pre-order open.">
-          <div class="product-media">
-            <img src="assets/saree-rose-banarasi.jpg" alt="Rose-Wine Banarasi Organza Saree" />
-            <span class="product-tag gold">Pre-Order · Saree</span>
-            <button type="button" class="product-peek open-gallery">View Photos (2)</button>
-          </div>
-          <div class="product-body">
-            <h3>Rose-Wine Banarasi Organza Saree</h3>
-            <p class="price">₹6,900 <small>Free Size</small></p>
-            <a class="enquire-link" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20pre-order%20Rose-Wine%20Banarasi%20Organza%20Saree%20(%E2%82%B96%2C900)" target="_blank" rel="noopener">Pre-Order <small>WhatsApp</small></a>
-          </div>
-        </article>
+      <div class="filter-pills" id="filter-pills">
+        <button type="button" class="pill active" data-cat="All">All</button>
+        <button type="button" class="pill" data-cat="Sarees">Sarees</button>
+        <button type="button" class="pill" data-cat="Dresses">Dresses</button>
+        <button type="button" class="pill" data-cat="Frocks">Frocks</button>
+        <button type="button" class="pill gold" data-cat="Pre-Order">Pre-Orders Only</button>
       </div>
+
+      <div class="card-grid" id="product-grid"></div>
     </section>
 
     <!-- 5. YOUTUBE -->
@@ -309,7 +254,7 @@
             <li>Sarees, dresses, frocks &amp; daily wear</li>
             <li>Delivery across India in 10–15 days</li>
             <li>Pre-orders with 50% advance booking</li>
-            <li>Personal styling on WhatsApp</li>
+            <li>Personal styling &amp; orders on WhatsApp</li>
           </ul>
         </div>
       </div>
@@ -348,10 +293,10 @@
         <h2>Frequently asked</h2>
       </div>
       <div class="faq-list">
-        <details open><summary>What is your delivery timeline?</summary><p>Orders are quality-checked, packed, and delivered across India within 10–15 business days. Pre-orders ship on the estimated dispatch date shared at booking.</p></details>
-        <details><summary>How do I place an order?</summary><p>Click any product's Order button or message us on WhatsApp at <strong>+91 93980 62893</strong> with the piece, your size, and delivery PIN code.</p></details>
-        <details><summary>How do pre-orders work?</summary><p>Reserve limited-run pieces with 50% advance or full payment. Balance is settled before dispatch with live updates on WhatsApp.</p></details>
-        <details><summary>Do you offer returns or size exchanges?</summary><p>Unworn pieces with tags intact are eligible for size exchange or return within 7 days of delivery. Please share an unboxing video for damaged claims.</p></details>
+        <details open><summary>What is your delivery timeline across India?</summary><p>Orders are quality-checked, packed, and delivered across India within 10–15 business days. Pre-orders ship on the estimated dispatch date displayed on the product.</p></details>
+        <details><summary>How do coupons &amp; pre-orders work?</summary><p>Use <strong>MIDHUNA10</strong> (10% off ₹2,500+) or <strong>FESTIVE500</strong> (₹500 off ₹4,500+) in your bag or checkout. Pre-order items let you pay either 50% advance or full amount.</p></details>
+        <details><summary>How do I place an order on WhatsApp?</summary><p>Open any piece, choose your size/colour, and click <strong>Order on WhatsApp</strong> — it pre-fills the full product details to <strong>+91 93980 62893</strong>.</p></details>
+        <details><summary>What is your return &amp; exchange policy?</summary><p>Unworn pieces with intact tags are eligible for size exchange or return within 7 days of delivery. An unboxing video is recommended for damaged claims.</p></details>
       </div>
     </section>
 
@@ -360,7 +305,7 @@
       <div class="shop-cta-inner">
         <p class="eyebrow light">Ready when you are</p>
         <h2>Dress Your Confidence</h2>
-        <p>Message us for the latest drops, sizes, pre-orders &amp; fast India delivery.</p>
+        <p>Order directly on this site or message us on WhatsApp for personal styling.</p>
         <div class="hero-actions center">
           <a href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20shop" class="btn btn-light" target="_blank" rel="noopener">WhatsApp +91 93980 62893</a>
           <a href="https://www.youtube.com/@Varshithagoud3107" class="btn btn-outline-light" target="_blank" rel="noopener">YouTube @Varshithagoud3107</a>
@@ -381,7 +326,7 @@
           <label>Email / Phone<input type="text" name="contact" placeholder="How can we reach you?" required /></label>
           <label>Message<textarea name="message" rows="4" placeholder="Tell us what you're looking for..." required></textarea></label>
           <button type="submit" class="btn btn-primary">Send on WhatsApp</button>
-          <p class="form-note" id="form-note" hidden>Press send in WhatsApp to finish.</p>
+          <p class="form-note" id="form-note" hidden>Enquiry saved &amp; opened in WhatsApp — press send to finish.</p>
         </form>
         <aside class="contact-info">
           <img src="assets/logo.png" alt="House of Midhuna" class="contact-logo" />
@@ -394,29 +339,154 @@
             <li><strong>WhatsApp</strong><a href="https://wa.me/919398062893" target="_blank" rel="noopener">+91 93980 62893</a></li>
             <li><strong>Delivery</strong><span>India (10–15 days)</span></li>
           </ul>
-          <a class="btn btn-primary full" href="https://wa.me/919398062893" target="_blank" rel="noopener">Open WhatsApp chat</a>
+          <a class="btn btn-wa full" href="https://wa.me/919398062893" target="_blank" rel="noopener">Open WhatsApp chat</a>
         </aside>
       </div>
     </section>
   </main>
 
-  <!-- Gallery Lightbox -->
-  <div class="lightbox" id="lightbox" hidden>
-    <div class="lightbox-card">
-      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close">&times;</button>
-      <img id="lightbox-img" src="" alt="" />
-      <div class="lightbox-thumbs" id="lightbox-thumbs"></div>
-      <div class="lightbox-copy">
-        <h3 id="lightbox-title"></h3>
-        <p id="lightbox-desc"></p>
-        <div class="lightbox-footer">
-          <strong id="lightbox-price"></strong>
-          <a id="lightbox-wa" href="#" target="_blank" rel="noopener" class="btn btn-primary">Order on WhatsApp</a>
+  <!-- Product Detail Modal -->
+  <div class="modal-backdrop" id="pdp-modal" hidden>
+    <div class="modal-card pdp-card">
+      <button type="button" class="modal-close" data-close="pdp-modal">&times;</button>
+      <div class="pdp-grid">
+        <div class="pdp-gallery">
+          <img id="pdp-main-img" src="" alt="" />
+          <div class="pdp-thumbs" id="pdp-thumbs"></div>
+        </div>
+        <div class="pdp-info">
+          <p class="eyebrow" id="pdp-meta"></p>
+          <h2 id="pdp-title"></h2>
+          <p class="pdp-price" id="pdp-price"></p>
+          <p class="pdp-desc" id="pdp-desc"></p>
+          <div id="pdp-preorder-box" class="preorder-box" hidden></div>
+          <div class="pdp-field">
+            <label>Size</label>
+            <div class="size-row" id="pdp-sizes"></div>
+          </div>
+          <div class="pdp-pin">
+            <input type="text" id="pdp-pin-input" maxlength="6" placeholder="Check 6-digit PIN code" />
+            <button type="button" class="btn btn-ghost sm" id="pdp-pin-btn">Check</button>
+          </div>
+          <p class="pin-result" id="pdp-pin-result"></p>
+          <div class="pdp-actions">
+            <button type="button" class="btn btn-primary" id="pdp-add-cart">Add to Bag</button>
+            <button type="button" class="btn btn-ghost" id="pdp-buy-now">Buy Now</button>
+            <a id="pdp-wa-link" href="#" target="_blank" rel="noopener" class="btn btn-wa full">Order on WhatsApp</a>
+          </div>
+          <details class="pdp-acc"><summary>Fabric &amp; Care</summary><p id="pdp-fabric"></p></details>
+          <details class="pdp-acc"><summary>Size Chart (inches)</summary><p class="tiny">XS: Bust 32 / Waist 26 · S: 34/28 · M: 36/30 · L: 38/32 · XL: 40/34 · Sarees: 5.5m + 0.85m blouse.</p></details>
+          <details class="pdp-acc" open>
+            <summary>Reviews (<span id="pdp-rev-count">0</span>)</summary>
+            <div id="pdp-reviews" class="rev-list"></div>
+            <form id="rev-form" class="rev-form">
+              <input name="author" placeholder="Your name" required />
+              <select name="rating"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option></select>
+              <input name="comment" placeholder="Write a quick review..." required />
+              <button type="submit" class="btn btn-primary sm">Post</button>
+            </form>
+          </details>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Cart Drawer -->
+  <div class="drawer-backdrop" id="cart-drawer" hidden>
+    <aside class="drawer">
+      <div class="drawer-head">
+        <div><p class="eyebrow">Your Bag</p><h3>Shopping Edit</h3></div>
+        <button type="button" class="modal-close static" data-close="cart-drawer">&times;</button>
+      </div>
+      <div class="drawer-note" id="ship-note">Complimentary shipping on ₹3,999+ · Est. delivery 10–15 days</div>
+      <div class="drawer-body" id="cart-items"></div>
+      <div class="drawer-foot">
+        <div class="coupon-row">
+          <input type="text" id="coupon-input" placeholder="Coupon (MIDHUNA10)" />
+          <button type="button" class="btn btn-ghost sm" id="apply-coupon">Apply</button>
+        </div>
+        <p class="tiny" id="coupon-msg"></p>
+        <div class="sum-row"><span>Subtotal</span><strong id="sum-subtotal">₹0</strong></div>
+        <div class="sum-row" id="sum-discount-row" hidden><span>Discount</span><strong id="sum-discount">-₹0</strong></div>
+        <div class="sum-row"><span>Shipping</span><strong id="sum-shipping">FREE</strong></div>
+        <div class="sum-row total"><span>Total</span><strong id="sum-total">₹0</strong></div>
+        <div class="sum-row due" id="sum-due-row" hidden><span>Payable Now (Advance)</span><strong id="sum-due">₹0</strong></div>
+        <button type="button" class="btn btn-primary full" id="open-checkout-btn">Proceed to Checkout</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Wishlist Drawer -->
+  <div class="drawer-backdrop" id="wish-drawer" hidden>
+    <aside class="drawer">
+      <div class="drawer-head">
+        <div><p class="eyebrow">Saved</p><h3>Your Wishlist</h3></div>
+        <button type="button" class="modal-close static" data-close="wish-drawer">&times;</button>
+      </div>
+      <div class="drawer-body" id="wish-items"></div>
+    </aside>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div class="modal-backdrop" id="checkout-modal" hidden>
+    <div class="modal-card narrow">
+      <button type="button" class="modal-close" data-close="checkout-modal">&times;</button>
+      <p class="eyebrow">Secure Checkout</p>
+      <h2 class="serif">Complete Your Order</h2>
+      <form id="checkout-form" class="form-stack">
+        <input name="name" placeholder="Full Name *" required />
+        <div class="two-col">
+          <input name="email" type="email" placeholder="Email *" required />
+          <input name="phone" placeholder="Mobile / WhatsApp *" required />
+        </div>
+        <input name="line1" placeholder="House No., Street, Area *" required />
+        <div class="three-col">
+          <input name="city" placeholder="City *" required />
+          <input name="state" placeholder="State *" required />
+          <input name="pincode" maxlength="6" placeholder="PIN *" required />
+        </div>
+        <select name="method">
+          <option value="UPI (Razorpay Demo)">UPI (GPay / PhonePe / Paytm)</option>
+          <option value="Card (Razorpay Demo)">Debit / Credit Card</option>
+          <option value="Net Banking">Net Banking</option>
+          <option value="COD">Cash on Delivery (+₹49)</option>
+        </select>
+        <div class="checkout-summary" id="checkout-summary"></div>
+        <button type="submit" class="btn btn-primary full">Place Order</button>
+      </form>
+      <div id="checkout-confirm" hidden class="confirm-box"></div>
+    </div>
+  </div>
+
+  <!-- Track Order Modal -->
+  <div class="modal-backdrop" id="track-modal" hidden>
+    <div class="modal-card narrow">
+      <button type="button" class="modal-close" data-close="track-modal">&times;</button>
+      <p class="eyebrow">Order Status</p>
+      <h2 class="serif">Track Your Order</h2>
+      <p class="tiny">Try sample orders <strong>HOM-2026-1001</strong>, <strong>HOM-2026-1002</strong>, or <strong>HOM-2026-1003</strong> — or any order you place.</p>
+      <form id="track-form" class="coupon-row">
+        <input id="track-input" placeholder="HOM-2026-1001" required />
+        <button type="submit" class="btn btn-primary sm">Track</button>
+      </form>
+      <div id="track-result" class="track-result"></div>
+    </div>
+  </div>
+
+  <!-- Admin Drawer -->
+  <div class="modal-backdrop" id="admin-modal" hidden>
+    <div class="modal-card wide">
+      <button type="button" class="modal-close" data-close="admin-modal">&times;</button>
+      <p class="eyebrow">Store Console (Local Demo Mode)</p>
+      <h2 class="serif">Admin Overview &amp; Orders</h2>
+      <p class="tiny">In GitHub Pages static mode, edits/orders persist in this browser. Deploy <code>backend/</code> on Render + <code>frontend/</code> on Vercel (see repo <code>DEPLOYMENT.md</code>) for live multi-user PostgreSQL + Razorpay + Shiprocket.</p>
+      <div class="kpi-grid" id="admin-kpis"></div>
+      <h3 class="serif mt">All Orders (Website &amp; WhatsApp)</h3>
+      <div id="admin-orders" class="admin-table-wrap"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toasts"></div>
   <a class="whatsapp-float" href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna" target="_blank" rel="noopener">WhatsApp</a>
 
   <footer class="site-footer">
@@ -429,7 +499,7 @@
       <nav class="footer-col">
         <h3>Shop</h3>
         <a href="#categories">What we offer</a>
-        <a href="#collections">Featured collections</a>
+        <a href="#collections">Collections</a>
         <a href="#lookbook">Lookbook</a>
       </nav>
       <nav class="footer-col">
@@ -447,12 +517,12 @@
         <a href="https://www.youtube.com/@Varshithagoud3107" target="_blank" rel="noopener">YouTube</a>
       </nav>
       <div class="copy">
-        <span>&copy; <span id="year">2026</span> House of Midhuna. Static Preview · Full Flask + Next.js app in repo.</span>
+        <span>&copy; <span id="year">2026</span> House of Midhuna. All rights reserved.</span>
         <button type="button" class="motion-toggle" id="motion-toggle">Pause animations</button>
       </div>
     </div>
   </footer>
 
-  <script src="script.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
