@@ -4,7 +4,30 @@ const COUPONS = {
   FESTIVE500: { type: "flat", value: 500, min: 4500 },
 };
 
-const PRODUCTS = [
+const DEFAULT_CONTENT = {
+  top_bar: "Delivery across India · 10–15 days · Free shipping ₹3,999+ · Code: MIDHUNA10",
+  marquee: "New Arrivals, Sarees, Dresses, Frocks, Pre-Orders (50% Advance), Free Shipping ₹3,999+, Code: MIDHUNA10, @Varshithagoud3107, Dress Your Confidence",
+  hero_eyebrow: "House of Midhuna",
+  hero_line1: "Dress Your",
+  hero_highlight: "Confidence",
+  hero_sub: "Wear who you are — beautifully.",
+  hero_lead: "Ethnic wear, sarees, flowing dresses, festive frocks & limited-loom pre-orders — designed for women who want elegance that travels with them, wherever they are.",
+  hero_cta1: "Shop Collection",
+  hero_cta2: "Pre-Order Edit",
+  cat_title: "What we offer",
+  cat_lead: "Four worlds of style — click any category to filter the shop.",
+  col_title: "Featured collections",
+  col_lead: "Filter, check PIN delivery, add to bag, apply coupons, checkout or order on WhatsApp.",
+  about_title: "A house built for her",
+  about_quote: "“Dress Your Confidence.”",
+  cta_title: "Dress Your Confidence",
+  cta_lead: "Order directly on this site or message us on WhatsApp for personal styling.",
+  whatsapp: "919398062893",
+  email: "houseofmidhuna@gmail.com",
+};
+const ALL_STD_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "Free Size"];
+
+const DEFAULT_PRODUCTS = [
   {
     id: 1,
     sku: "HOM-FRK-001",
@@ -118,6 +141,8 @@ const saveLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } c
 const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
 const waUrl = (msg) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
 
+let PRODUCTS = loadLS("hom_pg_products", DEFAULT_PRODUCTS);
+let siteContent = { ...DEFAULT_CONTENT, ...loadLS("hom_pg_content", {}) };
 let cart = loadLS("hom_pg_cart", []);
 let wishlist = loadLS("hom_pg_wish", []);
 let orders = loadLS("hom_pg_orders", SEED_ORDERS);
@@ -129,6 +154,34 @@ let sortBy = "featured";
 let activePdp = null;
 let pdpSize = "";
 let pdpMode = "advance";
+let apVariants = {}; // { size: stockQty }
+
+function applySiteContent() {
+  const c = siteContent;
+  const set = (sel, txt) => { const el = document.querySelector(sel); if (el && txt != null) el.textContent = txt; };
+  set(".top-bar span:first-child", c.top_bar);
+  set(".hero .eyebrow", c.hero_eyebrow);
+  const lines = document.querySelectorAll(".hero h1 .line");
+  if (lines[0]) lines[0].textContent = c.hero_line1;
+  if (lines[1]) lines[1].innerHTML = `<em>${c.hero_highlight}</em>`;
+  set(".hero-sub", c.hero_sub);
+  set(".hero-lead", c.hero_lead);
+  set(".hero-actions .btn-primary", c.hero_cta1);
+  set("#hero-preorder-btn", c.hero_cta2);
+  set("#categories h2", c.cat_title);
+  set("#categories .section-lead", c.cat_lead);
+  set("#collections h2", c.col_title);
+  set("#collections .section-lead", c.col_lead);
+  set("#about h2", c.about_title);
+  set(".about-panel blockquote p", c.about_quote);
+  set(".shop-cta h2", c.cta_title);
+  set(".shop-cta p", c.cta_lead);
+  const track = document.querySelector(".strip-track");
+  if (track && c.marquee) {
+    const items = c.marquee.split(",").map((x) => x.trim()).filter(Boolean);
+    track.innerHTML = [...items, ...items].map((it) => `<span>${it}</span><span class="dot"></span>`).join("");
+  }
+}
 
 const toast = (msg) => {
   const wrap = document.getElementById("toasts");
@@ -349,7 +402,12 @@ window.selThumb = (el, src) => {
   el.classList.add("active");
 };
 function renderPdpSizes() {
-  document.getElementById("pdp-sizes").innerHTML = activePdp.sizes.map((s) => `<button type="button" class="size-chip ${s === pdpSize ? "active" : ""}" onclick="setPdpSize('${s}')">${s}</button>`).join("");
+  const stockMap = activePdp.stockBySize || {};
+  document.getElementById("pdp-sizes").innerHTML = activePdp.sizes.map((s) => {
+    const qty = stockMap[s];
+    const oos = !activePdp.isPreorder && qty === 0;
+    return `<button type="button" class="size-chip ${s === pdpSize ? "active" : ""} ${oos ? "oos" : ""}" ${oos ? "disabled" : ""} onclick="setPdpSize('${s}')">${s}${qty != null && qty <= 3 && qty > 0 ? ` (${qty} left)` : oos ? " (Out)" : ""}</button>`;
+  }).join("");
 }
 window.setPdpSize = (s) => { pdpSize = s; renderPdpSizes(); syncPdpWa(); };
 function renderPdpPreorder() {
@@ -464,7 +522,7 @@ document.getElementById("track-form").addEventListener("submit", (e) => {
   </div>`;
 });
 
-// Admin Modal
+// Upgraded Admin Console: Orders + Products/Sizes Builder + Banners/Content CMS
 function renderAdmin() {
   const rev = orders.reduce((s, o) => s + o.total, 0);
   const waCount = orders.filter((o) => o.source === "WHATSAPP").length;
@@ -476,7 +534,201 @@ function renderAdmin() {
   document.getElementById("admin-orders").innerHTML = `<table class="adm"><thead><tr><th>Order</th><th>Source</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th></tr></thead><tbody>
     ${orders.map((o) => `<tr><td><strong>${o.id}</strong></td><td>${o.source}</td><td>${o.name}</td><td>${o.items}</td><td>${inr(o.total)}</td><td>${o.status}</td></tr>`).join("")}
   </tbody></table>`;
+  renderAdminProducts();
+  renderAdminCmsFields();
 }
+
+function renderAdminProducts() {
+  document.getElementById("adm-prod-list").innerHTML = PRODUCTS.map((p) => `
+    <div class="adm-prod-item">
+      <img src="${p.images[0]}" alt="${p.name}" />
+      <div class="meta">
+        <strong>${p.name}</strong>
+        <span>${p.category} · ${inr(p.price)}</span><br/>
+        <span class="tiny">Sizes: ${p.sizes.join(", ")}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <button type="button" class="btn btn-ghost sm" onclick="editAdminProd(${p.id})">Edit</button>
+        <button type="button" class="btn btn-ghost sm" style="color:#b42318;border-color:#f3c4c0" onclick="delAdminProd(${p.id})">Del</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderApSizeBuilder() {
+  const activeSizes = Object.keys(apVariants);
+  const chips = Array.from(new Set([...ALL_STD_SIZES, ...activeSizes]));
+  document.getElementById("ap-size-chips").innerHTML = chips.map((sz) => {
+    const on = Object.prototype.hasOwnProperty.call(apVariants, sz);
+    return `<button type="button" class="size-chip ${on ? "active" : ""}" onclick="toggleApSize('${sz}')">${on ? "✓ " : "+ "}${sz}</button>`;
+  }).join("");
+  document.getElementById("ap-stock-table").innerHTML = activeSizes.map((sz) => `
+    <label class="stock-chip"><strong>${sz}</strong> Qty:
+      <input type="number" min="0" value="${apVariants[sz]}" onchange="apVariants['${sz}']=Math.max(0,Number(this.value)||0)" />
+    </label>
+  `).join("");
+}
+window.toggleApSize = (sz) => {
+  if (Object.prototype.hasOwnProperty.call(apVariants, sz)) delete apVariants[sz];
+  else apVariants[sz] = 10;
+  renderApSizeBuilder();
+};
+
+window.editAdminProd = (id) => {
+  const p = PRODUCTS.find((x) => x.id === id);
+  if (!p) return;
+  document.getElementById("adm-prod-form-title").textContent = "Edit Product";
+  document.getElementById("ap-id").value = p.id;
+  document.getElementById("ap-name").value = p.name;
+  document.getElementById("ap-sku").value = p.sku || "";
+  document.getElementById("ap-cat").value = p.category;
+  document.getElementById("ap-price").value = p.price;
+  document.getElementById("ap-color").value = p.color || "";
+  document.getElementById("ap-img").value = p.images[0] || "";
+  document.getElementById("ap-desc").value = p.desc || "";
+  document.getElementById("ap-fabric").value = p.fabric || "";
+  document.getElementById("ap-preorder").checked = !!p.isPreorder;
+  apVariants = {};
+  (p.sizes || ["M"]).forEach((s) => { apVariants[s] = p.stockBySize?.[s] ?? 10; });
+  renderApSizeBuilder();
+  document.getElementById("adm-prod-form").hidden = false;
+  document.getElementById("adm-prod-form").scrollIntoView({ behavior: "smooth", block: "nearest" });
+};
+
+window.delAdminProd = (id) => {
+  if (!confirm("Delete this product?")) return;
+  PRODUCTS = PRODUCTS.filter((x) => x.id !== id);
+  saveLS("hom_pg_products", PRODUCTS);
+  renderAdminProducts();
+  renderProducts();
+  toast("Product deleted");
+};
+
+document.getElementById("adm-new-prod")?.addEventListener("click", () => {
+  document.getElementById("adm-prod-form").reset();
+  document.getElementById("adm-prod-form-title").textContent = "Add New Product";
+  document.getElementById("ap-id").value = "";
+  apVariants = { XS: 5, S: 10, M: 10, L: 8, XL: 5 };
+  renderApSizeBuilder();
+  document.getElementById("adm-prod-form").hidden = false;
+});
+document.getElementById("ap-cancel")?.addEventListener("click", () => {
+  document.getElementById("adm-prod-form").hidden = true;
+});
+document.getElementById("ap-add-custom-size")?.addEventListener("click", () => {
+  const val = document.getElementById("ap-custom-size").value.trim();
+  if (!val) return;
+  apVariants[val] = 10;
+  document.getElementById("ap-custom-size").value = "";
+  renderApSizeBuilder();
+});
+document.getElementById("ap-file")?.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { document.getElementById("ap-img").value = reader.result; toast("Photo loaded!"); };
+  reader.readAsDataURL(file);
+});
+document.getElementById("adm-prod-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const sizes = Object.keys(apVariants);
+  if (!sizes.length) { toast("Select at least one size (XS, S, M, L, XL...)"); return; }
+  const idVal = document.getElementById("ap-id").value;
+  const img = document.getElementById("ap-img").value.trim() || "assets/hom-red-lotus-front.jpg";
+  const isPre = document.getElementById("ap-preorder").checked;
+  const payload = {
+    id: idVal ? Number(idVal) : Date.now(),
+    sku: document.getElementById("ap-sku").value.trim() || "HOM-" + Math.floor(100 + Math.random() * 900),
+    name: document.getElementById("ap-name").value.trim(),
+    category: document.getElementById("ap-cat").value,
+    price: Number(document.getElementById("ap-price").value) || 0,
+    color: document.getElementById("ap-color").value.trim() || "Signature",
+    sizes,
+    stockBySize: { ...apVariants },
+    isPreorder: isPre,
+    dispatch: isPre ? "15–20 Days" : undefined,
+    advancePct: 50,
+    badge: isPre ? "Pre-Order · 50% Adv" : "New Arrival",
+    fabric: document.getElementById("ap-fabric").value.trim() || "Handpicked premium fabric.",
+    desc: document.getElementById("ap-desc").value.trim() || "Curated House of Midhuna silhouette.",
+    images: [img],
+    reviews: [],
+  };
+  if (idVal) {
+    const idx = PRODUCTS.findIndex((x) => x.id === Number(idVal));
+    if (idx >= 0) {
+      payload.reviews = PRODUCTS[idx].reviews || [];
+      payload.images = [img, ...PRODUCTS[idx].images.filter((u) => u !== img)];
+      PRODUCTS[idx] = payload;
+    }
+  } else {
+    PRODUCTS.unshift(payload);
+  }
+  saveLS("hom_pg_products", PRODUCTS);
+  document.getElementById("adm-prod-form").hidden = true;
+  renderAdminProducts();
+  renderProducts();
+  toast(idVal ? "Product updated live!" : "Product added live!");
+});
+
+const CMS_LABELS = [
+  ["top_bar", "Top Announcement Bar"],
+  ["hero_eyebrow", "Hero Eyebrow"],
+  ["hero_line1", "Hero Heading Line 1"],
+  ["hero_highlight", "Hero Highlight (Wine Italic)"],
+  ["hero_sub", "Hero Tagline"],
+  ["hero_cta1", "Hero Button 1"],
+  ["hero_cta2", "Hero Button 2"],
+  ["cat_title", "Categories Heading"],
+  ["cat_lead", "Categories Subtitle"],
+  ["col_title", "Collections Heading"],
+  ["col_lead", "Collections Subtitle"],
+  ["about_title", "About Heading"],
+  ["about_quote", "About Quote"],
+  ["cta_title", "Bottom Banner Heading"],
+  ["cta_lead", "Bottom Banner Subtitle"],
+  ["whatsapp", "WhatsApp Number (91...)"],
+  ["email", "Support Email"],
+];
+function renderAdminCmsFields() {
+  const wrap = document.getElementById("adm-cms-fields");
+  wrap.innerHTML = CMS_LABELS.map(([k, lbl]) => `
+    <label class="cms-field">${lbl}
+      <input data-cms-key="${k}" value="${String(siteContent[k] ?? "").replace(/"/g, "&quot;")}" />
+    </label>
+  `).join("") + `
+    <label class="cms-field" style="grid-column:1/-1">Hero Lead Description
+      <textarea data-cms-key="hero_lead" rows="2">${siteContent.hero_lead ?? ""}</textarea>
+    </label>
+    <label class="cms-field" style="grid-column:1/-1">Scrolling Marquee Items (comma-separated)
+      <input data-cms-key="marquee" value="${String(siteContent.marquee ?? "").replace(/"/g, "&quot;")}" />
+    </label>
+  `;
+}
+document.getElementById("adm-cms-save")?.addEventListener("click", () => {
+  document.querySelectorAll("[data-cms-key]").forEach((el) => {
+    siteContent[el.dataset.cmsKey] = el.value;
+  });
+  saveLS("hom_pg_content", siteContent);
+  applySiteContent();
+  toast("Banners & site content saved live!");
+});
+document.getElementById("adm-cms-reset")?.addEventListener("click", () => {
+  siteContent = { ...DEFAULT_CONTENT };
+  saveLS("hom_pg_content", siteContent);
+  applySiteContent();
+  renderAdminCmsFields();
+  toast("Restored default banners & copy");
+});
+document.querySelectorAll("[data-adm-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const t = btn.dataset.admTab;
+    document.querySelectorAll("[data-adm-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+    document.getElementById("adm-pane-orders").hidden = t !== "orders";
+    document.getElementById("adm-pane-products").hidden = t !== "products";
+    document.getElementById("adm-pane-banners").hidden = t !== "banners";
+  });
+});
 
 // Filters & buttons
 document.querySelectorAll("#filter-pills .pill").forEach((b) => {
@@ -539,6 +791,7 @@ document.getElementById("contact-form").addEventListener("submit", (e) => {
 });
 
 // Initial render
+applySiteContent();
 updateCounts();
 renderProducts();
 renderCart();

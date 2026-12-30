@@ -45,6 +45,7 @@ type AdminTab =
   | "customers"
   | "coupons"
   | "instagram"
+  | "content"
   | "engagement"
   | "policies";
 
@@ -75,6 +76,11 @@ export default function AdminDashboardPage() {
   const [newIgUrl, setNewIgUrl] = useState("");
   const [newIgCaption, setNewIgCaption] = useState("");
   const [syncingIg, setSyncingIg] = useState(false);
+  const [contentForm, setContentForm] = useState<Record<string, any> | null>(null);
+  const [customSizeInput, setCustomSizeInput] = useState("");
+  const [variantColor, setVariantColor] = useState("Wine");
+  const [variantHex, setVariantHex] = useState("#79152a");
+  const [bulkStock, setBulkStock] = useState("10");
 
   // Forms / modals
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
@@ -102,7 +108,7 @@ export default function AdminDashboardPage() {
     if (!user || user.role !== "admin") return;
     setLoading(true);
     try {
-      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig] = await Promise.all([
+      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig, cmsData] = await Promise.all([
         apiFetch("/admin/overview"),
         apiFetch<{ orders: Order[] }>("/admin/orders"),
         apiFetch<{ products: Product[] }>("/admin/products"),
@@ -113,6 +119,7 @@ export default function AdminDashboardPage() {
         apiFetch<{ enquiries: any[]; newsletter_count: number }>("/admin/enquiries"),
         apiFetch<{ policies: PolicyPage[] }>("/admin/policies"),
         apiFetch("/admin/instagram"),
+        apiFetch<{ content: Record<string, any> }>("/admin/content"),
       ]);
       setOverview(ov);
       setOrders(ord.orders || []);
@@ -125,6 +132,7 @@ export default function AdminDashboardPage() {
       setNewsletterCount(enq.newsletter_count || 0);
       setPolicies(pol.policies || []);
       setIgStatus(ig);
+      setContentForm(cmsData.content);
     } catch (err: any) {
       toast(err.message || "Failed to load admin data.", "error");
     } finally {
@@ -359,6 +367,7 @@ export default function AdminDashboardPage() {
           { id: "customers", label: `Customers (${customers.length})`, icon: Users },
           { id: "coupons", label: `Coupons (${coupons.length})`, icon: Tag },
           { id: "instagram", label: "Instagram Reels", icon: Instagram },
+          { id: "content", label: "Banners & Site CMS", icon: FileText },
           { id: "engagement", label: `Reviews & WA Leads (${enquiries.length})`, icon: MessageCircle },
           { id: "policies", label: "Legal Policies CMS", icon: FileText },
         ] as Array<{ id: AdminTab; label: string; icon: any }>).map(({ id, label, icon: Icon }) => (
@@ -962,6 +971,103 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {/* ==================== TAB: BANNERS & SITE CONTENT CMS ==================== */}
+      {tab === "content" && contentForm && (
+        <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e8e2d8] pb-4">
+            <div>
+              <h2 className="font-serif-display text-3xl text-[#2c2724]">Site Banners &amp; Content Editor</h2>
+              <p className="text-xs text-[#756e67]">Edit any banner heading, marquee strip, CTA, or contact text across the storefront — updates go live immediately.</p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await apiFetch<{ content: Record<string, any> }>("/admin/content/reset", { method: "POST" });
+                  setContentForm(res.content);
+                  toast("Restored default site content.");
+                }}
+                className="h-9 px-4 rounded-full border border-[#ddd5ca] text-xs"
+              >
+                Reset Defaults
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await apiFetch("/admin/content", { method: "PUT", body: JSON.stringify({ content: contentForm }) });
+                  toast("Site banners & content saved live!");
+                }}
+                className="h-9 px-6 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4 text-xs">
+            {[
+              ["hero_eyebrow", "Hero Eyebrow"],
+              ["hero_line1", "Hero Heading Line 1"],
+              ["hero_highlight", "Hero Heading Highlight (Wine Italic)"],
+              ["hero_sub", "Hero Sub-Tagline"],
+              ["hero_cta1", "Hero Primary Button Text"],
+              ["hero_cta2", "Hero Secondary Button Text"],
+              ["hero_stat1_value", "Trust Metric 1 Value"],
+              ["hero_stat1_label", "Trust Metric 1 Label"],
+              ["hero_stat2_value", "Trust Metric 2 Value"],
+              ["hero_stat2_label", "Trust Metric 2 Label"],
+              ["hero_stat3_value", "Trust Metric 3 Value"],
+              ["hero_stat3_label", "Trust Metric 3 Label"],
+              ["hero_image", "Hero Emblem / Banner Image URL"],
+              ["announcement_text", "Top Bar Announcement"],
+              ["cta_eyebrow", "Bottom Banner Eyebrow"],
+              ["cta_title", "Bottom Banner Heading"],
+              ["whatsapp_number", "WhatsApp Number (91...)"],
+              ["support_email", "Support Email"],
+            ].map(([key, label]) => (
+              <label key={key} className="block text-[10px] uppercase tracking-wider text-[#756e67]">
+                {label}
+                <input
+                  value={contentForm[key] ?? ""}
+                  onChange={(e) => setContentForm({ ...contentForm, [key]: e.target.value })}
+                  className="mt-1 w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+                />
+              </label>
+            ))}
+            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
+              Hero Lead Description
+              <textarea
+                rows={2}
+                value={contentForm.hero_lead ?? ""}
+                onChange={(e) => setContentForm({ ...contentForm, hero_lead: e.target.value })}
+                className="mt-1 w-full p-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+              />
+            </label>
+            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
+              Bottom Banner Description
+              <input
+                value={contentForm.cta_lead ?? ""}
+                onChange={(e) => setContentForm({ ...contentForm, cta_lead: e.target.value })}
+                className="mt-1 w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+              />
+            </label>
+            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
+              Scrolling Marquee Items (comma-separated)
+              <input
+                value={Array.isArray(contentForm.marquee_items) ? contentForm.marquee_items.join(", ") : ""}
+                onChange={(e) =>
+                  setContentForm({
+                    ...contentForm,
+                    marquee_items: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+                  })
+                }
+                className="mt-1 w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
       {/* ==================== TAB 7: REVIEWS & ENQUIRIES ==================== */}
       {tab === "engagement" && (
         <div className="grid lg:grid-cols-2 gap-6">
@@ -1110,6 +1216,153 @@ export default function AdminDashboardPage() {
                 <input type="number" placeholder="Advance %" value={editingProduct.preorder_advance_percent || 50} onChange={(e) => setEditingProduct({ ...editingProduct, preorder_advance_percent: Number(e.target.value) })} className="h-10 px-3 rounded-lg bg-amber-50 border border-amber-300 text-sm" />
               </div>
             )}
+
+            {/* Size & Colour Variants Matrix Builder */}
+            <div className="border-t border-[#e8e2d8] pt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] uppercase tracking-wider font-semibold text-[#45151d]">
+                  Sizes, Colours &amp; Stock Matrix
+                </span>
+                <div className="flex items-center gap-2 text-xs">
+                  <input
+                    value={variantColor}
+                    onChange={(e) => setVariantColor(e.target.value)}
+                    placeholder="Colour name"
+                    className="h-8 w-28 px-2 rounded border border-[#ddd5ca] bg-white"
+                  />
+                  <input
+                    type="color"
+                    value={variantHex}
+                    onChange={(e) => setVariantHex(e.target.value)}
+                    className="h-8 w-8 rounded border border-[#ddd5ca] cursor-pointer"
+                  />
+                  <input
+                    type="number"
+                    value={bulkStock}
+                    onChange={(e) => setBulkStock(e.target.value)}
+                    placeholder="Qty"
+                    className="h-8 w-14 px-2 rounded border border-[#ddd5ca] bg-white"
+                    title="Default stock for new/bulk sizes"
+                  />
+                </div>
+              </div>
+
+              {/* Quick size toggle chips */}
+              <div className="flex flex-wrap gap-1.5">
+                {["XS", "S", "M", "L", "XL", "XXL", "3XL", "Free Size"].map((sz) => {
+                  const currentVars = editingProduct.variants || [];
+                  const exists = currentVars.some((v: any) => v.size === sz && v.color === variantColor);
+                  return (
+                    <button
+                      type="button"
+                      key={sz}
+                      onClick={() => {
+                        const next = exists
+                          ? currentVars.filter((v: any) => !(v.size === sz && v.color === variantColor))
+                          : [...currentVars, { size: sz, color: variantColor, color_hex: variantHex, stock_qty: Number(bulkStock) || 10, price_override: null }];
+                        setEditingProduct({ ...editingProduct, variants: next });
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] border transition-colors ${
+                        exists ? "bg-[#45151d] text-white border-[#45151d]" : "bg-white border-[#ddd5ca] text-[#514943]"
+                      }`}
+                    >
+                      {exists ? "✓ " : "+ "}{sz}
+                    </button>
+                  );
+                })}
+                <div className="flex items-center gap-1">
+                  <input
+                    value={customSizeInput}
+                    onChange={(e) => setCustomSizeInput(e.target.value)}
+                    placeholder="Custom size"
+                    className="h-7 w-24 px-2 rounded-full border border-[#ddd5ca] bg-white text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cs = customSizeInput.trim();
+                      if (!cs) return;
+                      setEditingProduct({
+                        ...editingProduct,
+                        variants: [
+                          ...(editingProduct.variants || []),
+                          { size: cs, color: variantColor, color_hex: variantHex, stock_qty: Number(bulkStock) || 10, price_override: null },
+                        ],
+                      });
+                      setCustomSizeInput("");
+                    }}
+                    className="px-2.5 h-7 rounded-full border border-[#45151d] text-[10px]"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              {/* Editable Variants Table */}
+              {(editingProduct.variants || []).length > 0 && (
+                <div className="overflow-x-auto bg-white border border-[#e8e2d8] rounded-xl">
+                  <table className="w-full text-[11px] text-left">
+                    <thead className="bg-[#f6f3ec] text-[9px] uppercase tracking-wider text-[#756e67]">
+                      <tr>
+                        <th className="p-2">Size</th>
+                        <th className="p-2">Colour</th>
+                        <th className="p-2">Stock</th>
+                        <th className="p-2">Price Override ₹</th>
+                        <th className="p-2"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f0ece5]">
+                      {(editingProduct.variants || []).map((v: any, idx: number) => (
+                        <tr key={`${v.size}-${v.color}-${idx}`}>
+                          <td className="p-2 font-semibold">{v.size}</td>
+                          <td className="p-2">{v.color}</td>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              min={0}
+                              value={v.stock_qty}
+                              onChange={(e) => {
+                                const copy = [...editingProduct.variants];
+                                copy[idx] = { ...copy[idx], stock_qty: Number(e.target.value) };
+                                setEditingProduct({ ...editingProduct, variants: copy });
+                              }}
+                              className="w-16 h-7 px-2 rounded border border-[#ddd5ca]"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <input
+                              type="number"
+                              placeholder="Base"
+                              value={v.price_override ?? ""}
+                              onChange={(e) => {
+                                const copy = [...editingProduct.variants];
+                                copy[idx] = { ...copy[idx], price_override: e.target.value ? Number(e.target.value) : null };
+                                setEditingProduct({ ...editingProduct, variants: copy });
+                              }}
+                              className="w-20 h-7 px-2 rounded border border-[#ddd5ca]"
+                            />
+                          </td>
+                          <td className="p-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingProduct({
+                                  ...editingProduct,
+                                  variants: editingProduct.variants.filter((_: any, i: number) => i !== idx),
+                                })
+                              }
+                              className="text-rose-700"
+                            >
+                              ×
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
 
             {/* Media Upload */}
             <div className="border-t border-[#e8e2d8] pt-3 space-y-2">

@@ -1,0 +1,88 @@
+from app.extensions import db
+from app.models import SiteSetting
+
+DEFAULT_SITE_CONTENT = {
+    "announcement_text": "Delivery across India · 10–15 days · Sarees · Dresses · Frocks · Pre-Orders",
+    "marquee_items": [
+        "New Arrivals",
+        "Sarees",
+        "Dresses",
+        "Frocks",
+        "Pre-Orders",
+        "Ethnic Wear",
+        "Western Wear",
+        "Fusion",
+        "Daily Wear",
+        "Fashion · Beauty · Travel",
+        "@Varshithagoud3107",
+        "Dress Your Confidence",
+    ],
+    "hero_eyebrow": "House of Midhuna",
+    "hero_line1": "Dress Your",
+    "hero_highlight": "Confidence",
+    "hero_sub": "Wear who you are — beautifully.",
+    "hero_lead": "Ethnic wear, western styles, fusion looks, and daily essentials — designed for women who want elegance that travels with them, wherever they are.",
+    "hero_cta1": "Explore Collections",
+    "hero_cta2": "Chat on WhatsApp",
+    "hero_image": "/images/logo.png",
+    "hero_stat1_value": "4",
+    "hero_stat1_label": "Style worlds",
+    "hero_stat2_value": "10–15d",
+    "hero_stat2_label": "India delivery",
+    "hero_stat3_value": "1:1",
+    "hero_stat3_label": "Personal styling",
+    "categories_eyebrow": "Discover",
+    "categories_title": "What we offer",
+    "categories_lead": "Four worlds of style — one house of confidence.",
+    "collections_eyebrow": "Shop",
+    "collections_title": "Featured collections",
+    "collections_lead": "Order online directly or enquire on WhatsApp for sizes, colours & shipping.",
+    "about_eyebrow": "Our story",
+    "about_title": "A house built for her",
+    "about_body": "House of Midhuna is a women's clothing label created for women who dress with intention. From festive ethnic wear to western cuts, fusion statements, and daily essentials — every piece is chosen so you feel radiant in your own skin.",
+    "about_quote": "Dress Your Confidence.",
+    "about_cite": "Wear who you are — beautifully.",
+    "cta_eyebrow": "Ready when you are",
+    "cta_title": "Dress Your Confidence",
+    "cta_lead": "Message us for the latest drops, sizes, pre-orders, and fast India delivery.",
+    "contact_title": "Contact House of Midhuna",
+    "contact_lead": "Orders, styling queries, and collaborations — we'd love to hear from you.",
+    "whatsapp_number": "919398062893",
+    "support_email": "houseofmidhuna@gmail.com",
+    "delivery_text": "India (10–15 days)",
+    "free_shipping_threshold": 3999,
+}
+
+
+def get_site_content() -> dict:
+    row = SiteSetting.query.filter_by(key="site_content").first()
+    if not row or not isinstance(row.value_json, dict):
+        return dict(DEFAULT_SITE_CONTENT)
+    merged = dict(DEFAULT_SITE_CONTENT)
+    merged.update(row.value_json)
+    return merged
+
+
+def save_site_content(updates: dict) -> dict:
+    current = get_site_content()
+    for key, val in updates.items():
+        if key in DEFAULT_SITE_CONTENT:
+            current[key] = val
+    row = SiteSetting.query.filter_by(key="site_content").first()
+    if row:
+        row.value_json = current
+    else:
+        row = SiteSetting(key="site_content", value_json=current)
+        db.session.add(row)
+    db.session.commit()
+    return current
+
+
+def reset_site_content() -> dict:
+    row = SiteSetting.query.filter_by(key="site_content").first()
+    if row:
+        row.value_json = dict(DEFAULT_SITE_CONTENT)
+    else:
+        db.session.add(SiteSetting(key="site_content", value_json=dict(DEFAULT_SITE_CONTENT)))
+    db.session.commit()
+    return dict(DEFAULT_SITE_CONTENT)

@@ -822,6 +822,31 @@ def admin_sync_instagram():
     return jsonify({"synced": True, "total_items": len(items), "video_count": len(videos), "items": items})
 
 
+# ---------- SITE BANNERS & CONTENT CMS ----------
+@admin_bp.get("/content")
+@admin_required
+def admin_get_content():
+    from app.services.content import DEFAULT_SITE_CONTENT, get_site_content
+    return jsonify({"content": get_site_content(), "defaults": DEFAULT_SITE_CONTENT})
+
+
+@admin_bp.put("/content")
+@admin_required
+def admin_update_content():
+    from app.services.content import save_site_content
+    data = request.get_json(silent=True) or {}
+    payload = data.get("content") if isinstance(data.get("content"), dict) else data
+    saved = save_site_content(payload)
+    return jsonify({"content": saved})
+
+
+@admin_bp.post("/content/reset")
+@admin_required
+def admin_reset_content():
+    from app.services.content import reset_site_content
+    return jsonify({"content": reset_site_content()})
+
+
 # ---------- EXPORTS & BACKUP ----------
 @admin_bp.get("/export/orders.csv")
 @admin_required

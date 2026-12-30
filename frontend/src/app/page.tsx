@@ -100,6 +100,7 @@ export default function HomePage() {
   const { toast } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [siteContent, setSiteContent] = useState<Record<string, any> | null>(null);
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [igPosts, setIgPosts] = useState<IgPost[]>([]);
@@ -118,14 +119,16 @@ export default function HomePage() {
       apiFetch<{ products: Product[] }>("/products?sort=newest"),
       apiFetch<{ faqs: FaqItem[] }>("/faqs"),
       apiFetch<IgFeedResponse>("/instagram/feed"),
+      apiFetch<{ content: Record<string, any> }>("/content"),
     ])
-      .then(([p, f, ig]) => {
+      .then(([p, f, ig, cms]) => {
         setProducts(p.products || []);
         setFaqs(f.faqs || []);
         if (f.faqs?.[0]) setOpenFaq(f.faqs[0].id);
         setIgPosts(ig.posts || []);
         setIgMode(ig.mode || "curated_preview");
         if (ig.profile_embed_url) setIgProfileEmbed(ig.profile_embed_url);
+        if (cms?.content) setSiteContent(cms.content);
       })
       .catch(() => {})
       .finally(() => setLoadingProducts(false));
@@ -166,61 +169,60 @@ export default function HomePage() {
         <div className="max-w-[1440px] mx-auto px-6 lg:px-12 py-14 lg:py-24 grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7 hom-hero-enter">
             <p className="text-[10px] uppercase tracking-[3px] text-[#756e67] mb-4">
-              House of Midhuna
+              {siteContent?.hero_eyebrow || "House of Midhuna"}
             </p>
             <h1 className="font-serif-display text-[60px] sm:text-[82px] xl:text-[104px] leading-[0.86] font-medium tracking-[-2.5px] text-[#2c2724]">
-              <span className="block">Dress Your</span>
+              <span className="block">{siteContent?.hero_line1 || "Dress Your"}</span>
               <span className="block">
-                <em className="text-[#79152a] font-medium">Confidence</em>
+                <em className="text-[#79152a] font-medium">{siteContent?.hero_highlight || "Confidence"}</em>
               </span>
             </h1>
             <p className="mt-7 font-serif-display italic text-xl text-[#79152a]">
-              Wear who you are — beautifully.
+              {siteContent?.hero_sub || "Wear who you are — beautifully."}
             </p>
             <p className="mt-3 max-w-xl font-serif-display text-[19px] leading-[1.75] text-[#716a63]">
-              Ethnic wear, western styles, fusion looks, and daily essentials —
-              designed for women who want elegance that travels with them, wherever they are.
+              {siteContent?.hero_lead || "Ethnic wear, western styles, fusion looks, and daily essentials — designed for women who want elegance that travels with them, wherever they are."}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/shop"
                 className="h-12 px-7 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.5px] inline-flex items-center justify-center hover:bg-[#79152a] hover:-translate-y-0.5 transition-all shadow-md"
               >
-                Explore Collections
+                {siteContent?.hero_cta1 || "Explore Collections"}
               </Link>
               <a
-                href="https://wa.me/919398062893"
+                href={`https://wa.me/${siteContent?.whatsapp_number || "919398062893"}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackEvent("whatsapp_click", { path: "hero" })}
                 className="h-12 px-7 rounded-full border border-[#cfc5b9] text-[#514943] text-[10px] uppercase tracking-[1.5px] inline-flex items-center justify-center hover:border-[#45151d] hover:text-[#45151d] hover:-translate-y-0.5 transition-all"
               >
-                Chat on WhatsApp
+                {siteContent?.hero_cta2 || "Chat on WhatsApp"}
               </a>
             </div>
             <div className="mt-10 flex flex-wrap gap-7 sm:gap-9 pt-2">
               <div className="pr-7 border-r border-[#e8e2d8]">
                 <strong className="font-serif-display text-[26px] font-medium text-[#756e67] block leading-none">
-                  4
+                  {siteContent?.hero_stat1_value || "4"}
                 </strong>
                 <span className="text-[9px] uppercase tracking-[1.5px] text-[#91877e] mt-1.5 block">
-                  Style worlds
+                  {siteContent?.hero_stat1_label || "Style worlds"}
                 </span>
               </div>
               <div className="pr-7 border-r border-[#e8e2d8]">
                 <strong className="font-serif-display text-[26px] font-medium text-[#756e67] block leading-none">
-                  10–15d
+                  {siteContent?.hero_stat2_value || "10–15d"}
                 </strong>
                 <span className="text-[9px] uppercase tracking-[1.5px] text-[#91877e] mt-1.5 block">
-                  India delivery
+                  {siteContent?.hero_stat2_label || "India delivery"}
                 </span>
               </div>
               <div>
                 <strong className="font-serif-display text-[26px] font-medium text-[#756e67] block leading-none">
-                  1:1
+                  {siteContent?.hero_stat3_value || "1:1"}
                 </strong>
                 <span className="text-[9px] uppercase tracking-[1.5px] text-[#91877e] mt-1.5 block">
-                  Personal styling
+                  {siteContent?.hero_stat3_label || "Personal styling"}
                 </span>
               </div>
             </div>
@@ -229,7 +231,7 @@ export default function HomePage() {
           <div className="lg:col-span-5 flex flex-col items-center lg:items-end hom-hero-enter-delay">
             <div className="relative w-full max-w-[440px] aspect-square rounded-[22px] bg-white border border-[#dfd9cf] shadow-[0_22px_55px_rgba(78,58,45,0.1)] grid place-items-center p-6 overflow-hidden">
               <img
-                src="/images/logo.png"
+                src={siteContent?.hero_image || "/images/logo.png"}
                 alt="House of Midhuna emblem"
                 className="w-[92%] h-[92%] object-contain"
               />
@@ -248,7 +250,7 @@ export default function HomePage() {
       {/* ==================== 2. MARQUEE STRIP ==================== */}
       <section className="hom-strip bg-[#45151d] text-white py-3.5 overflow-hidden border-y border-[#c79a52]/25">
         <div className="hom-strip-track font-serif-display text-[15px] tracking-[1.2px]">
-          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
+          {[...(siteContent?.marquee_items || MARQUEE_ITEMS), ...(siteContent?.marquee_items || MARQUEE_ITEMS)].map((item: string, idx: number) => (
             <React.Fragment key={`${item}-${idx}`}>
               <span>{item}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#c79a52]" />
@@ -827,13 +829,13 @@ export default function HomePage() {
       <section className="bg-[#45151d] text-white py-20 px-6 text-center">
         <div className="max-w-2xl mx-auto">
           <p className="text-[10px] uppercase tracking-[3px] text-[#e7cda0] mb-3">
-            Ready when you are
+            {siteContent?.cta_eyebrow || "Ready when you are"}
           </p>
           <h2 className="font-serif-display text-5xl sm:text-6xl font-medium">
-            Dress Your Confidence
+            {siteContent?.cta_title || "Dress Your Confidence"}
           </h2>
           <p className="mt-3 font-serif-display text-xl text-white/75">
-            Message us for the latest drops, sizes, pre-orders, and fast India delivery.
+            {siteContent?.cta_lead || "Message us for the latest drops, sizes, pre-orders, and fast India delivery."}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a

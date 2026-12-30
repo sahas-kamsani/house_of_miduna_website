@@ -229,3 +229,9 @@ def create_review(slug: str):
 def instagram_feed():
     from app.services.instagram import get_combined_instagram_feed
     return jsonify(get_combined_instagram_feed())
+
+
+@catalog_bp.get("/content")
+def public_site_content():
+    from app.services.content import get_site_content
+    return jsonify({"content": get_site_content()})

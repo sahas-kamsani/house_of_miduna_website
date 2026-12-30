@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261230d" />
+  <link rel="stylesheet" href="styles.css?v=20261230e" />
   <script>
     (function () {
       var on = true;
@@ -487,16 +487,77 @@
     </div>
   </div>
 
-  <!-- Admin Drawer -->
+  <!-- Upgraded Admin Console Modal -->
   <div class="modal-backdrop" id="admin-modal" hidden>
     <div class="modal-card wide">
       <button type="button" class="modal-close" data-close="admin-modal">&times;</button>
-      <p class="eyebrow">Store Console (Local Demo Mode)</p>
-      <h2 class="serif">Admin Overview &amp; Orders</h2>
-      <p class="tiny">In GitHub Pages static mode, edits/orders persist in this browser. Deploy <code>backend/</code> on Render + <code>frontend/</code> on Vercel (see repo <code>DEPLOYMENT.md</code>) for live multi-user PostgreSQL + Razorpay + Shiprocket.</p>
-      <div class="kpi-grid" id="admin-kpis"></div>
-      <h3 class="serif mt">All Orders (Website &amp; WhatsApp)</h3>
-      <div id="admin-orders" class="admin-table-wrap"></div>
+      <p class="eyebrow">Store Console (Browser CMS · Deploy Flask+Postgres for multi-user live DB)</p>
+      <h2 class="serif">Admin CMS — Banners, Products, Sizes &amp; Orders</h2>
+      <div class="adm-tabs">
+        <button type="button" class="pill active" data-adm-tab="orders">Orders &amp; KPIs</button>
+        <button type="button" class="pill" data-adm-tab="products">Products &amp; Sizes</button>
+        <button type="button" class="pill" data-adm-tab="banners">Banners &amp; Site Content</button>
+      </div>
+
+      <div id="adm-pane-orders">
+        <div class="kpi-grid" id="admin-kpis"></div>
+        <h3 class="serif mt">All Orders (Website &amp; WhatsApp)</h3>
+        <div id="admin-orders" class="admin-table-wrap"></div>
+      </div>
+
+      <div id="adm-pane-products" hidden>
+        <div class="adm-row-head">
+          <p class="tiny">Add or edit products with XS / S / M / L / XL / XXL / Free Size &amp; per-size stock.</p>
+          <button type="button" class="btn btn-primary sm" id="adm-new-prod">+ Add Product</button>
+        </div>
+        <div id="adm-prod-list" class="adm-prod-grid"></div>
+        <form id="adm-prod-form" class="adm-form-box" hidden>
+          <h3 class="serif" id="adm-prod-form-title">Add Product</h3>
+          <input type="hidden" id="ap-id" />
+          <div class="two-col">
+            <input id="ap-name" placeholder="Product Name *" required />
+            <input id="ap-sku" placeholder="SKU (e.g. HOM-FRK-009)" />
+            <select id="ap-cat">
+              <option value="Sarees">Sarees</option>
+              <option value="Dresses">Dresses</option>
+              <option value="Frocks">Frocks</option>
+            </select>
+            <input id="ap-price" type="number" placeholder="Price ₹ *" required />
+          </div>
+          <div class="two-col">
+            <input id="ap-color" placeholder="Colour (e.g. Wine)" />
+            <input id="ap-img" placeholder="Image URL (assets/... or https://...)" />
+          </div>
+          <label class="tiny">Or upload photo: <input type="file" id="ap-file" accept="image/*" /></label>
+          <textarea id="ap-desc" rows="2" placeholder="Description"></textarea>
+          <textarea id="ap-fabric" rows="2" placeholder="Fabric &amp; Care details"></textarea>
+          <label class="tiny"><input type="checkbox" id="ap-preorder" /> Mark as Pre-Order (50% advance)</label>
+          <div class="size-builder">
+            <span class="eyebrow">Sizes (click to toggle XS, S, M, L, XL, XXL, 3XL, Free Size)</span>
+            <div class="size-row" id="ap-size-chips"></div>
+            <div class="coupon-row" style="margin-top:8px">
+              <input id="ap-custom-size" placeholder="Add custom size (e.g. 42, Unstitched)" />
+              <button type="button" class="btn btn-ghost sm" id="ap-add-custom-size">Add</button>
+            </div>
+            <div id="ap-stock-table" class="adm-stock-wrap"></div>
+          </div>
+          <div class="adm-form-actions">
+            <button type="button" class="btn btn-ghost sm" id="ap-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary sm">Save Product Live</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="adm-pane-banners" hidden>
+        <div class="adm-row-head">
+          <p class="tiny">Edit any banner heading, marquee, button, CTA, or contact text across the website.</p>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn btn-ghost sm" id="adm-cms-reset">Reset Defaults</button>
+            <button type="button" class="btn btn-primary sm" id="adm-cms-save">Save Changes Live</button>
+          </div>
+        </div>
+        <div id="adm-cms-fields" class="two-col" style="margin-top:12px"></div>
+      </div>
     </div>
   </div>
 
@@ -539,6 +600,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=20261230d"></script>
+  <script src="app.js?v=20261230e"></script>
 </body>
 </html>

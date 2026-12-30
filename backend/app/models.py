@@ -620,3 +620,13 @@ class InstagramPost(db.Model):
             "source": "embed",
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class SiteSetting(db.Model):
+    """Stores customizable banner, copy, contact & homepage CMS content edited by Admin."""
+    __tablename__ = "site_settings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    value_json = db.Column(db.JSON, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
