@@ -18,21 +18,28 @@ section{scroll-margin-top:86px}
 .top-dot{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.45)}
 
 .site-header{position:sticky;top:0;z-index:50;background:rgba(251,250,247,.97);backdrop-filter:blur(10px);border-bottom:1px solid rgba(44,39,36,.08)}
-.header-inner{max-width:1420px;margin:0 auto;padding:10px 4%;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.header-inner{max-width:1440px;margin:0 auto;padding:0 3.5%;height:82px;display:flex;align-items:center;justify-content:space-between;gap:14px}
 .brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
-.brand-logo{height:52px;width:52px;object-fit:contain}
-.brand-text{display:flex;flex-direction:column;line-height:1}
-.brand-name{font-family:"Cormorant Garamond",serif;font-size:21px;font-weight:600;color:var(--deep)}
-.brand-by{font-size:8.5px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-top:3px}
-.site-nav{display:flex;align-items:center;gap:16px}
-.site-nav a{font-size:10.5px;text-transform:uppercase;letter-spacing:1.15px;transition:color .2s}
+.brand-logo{height:56px;width:56px;object-fit:contain;transition:transform .3s ease}
+.brand:hover .brand-logo{transform:scale(1.04)}
+.brand-text{display:flex;flex-direction:column;line-height:1;white-space:nowrap}
+.brand-name{font-family:"Cormorant Garamond",serif;font-size:22px;font-weight:600;color:var(--deep)}
+.brand-by{font-size:8.5px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-top:4px}
+.site-nav{display:flex;align-items:center;gap:18px;white-space:nowrap}
+.site-nav a{position:relative;font-size:10.5px;text-transform:uppercase;letter-spacing:1.25px;padding:4px 0;transition:color .22s}
+.site-nav a::after{content:"";position:absolute;left:0;bottom:0;height:1px;width:0;background:var(--wine);transition:width .24s ease}
 .site-nav a:hover{color:var(--wine)}
-.header-actions{display:flex;align-items:center;gap:8px}
-.icon-btn{background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:10.5px;text-transform:uppercase;letter-spacing:1px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:.2s}
-.icon-btn:hover{border-color:var(--wine);color:var(--wine)}
-.icon-btn.admin-pill{border-color:var(--gold);color:var(--deep)}
-.badge{background:var(--gold);color:#fff;font-size:9px;font-weight:600;padding:1px 6px;border-radius:999px}
+.site-nav a:hover::after{width:100%}
+.mobile-admin-link{display:none;background:none;border:0;color:var(--wine);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;cursor:pointer;padding:8px 0}
+.header-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.icon-btn{position:relative;background:transparent;border:1px solid transparent;border-radius:999px;height:36px;min-width:36px;padding:0 8px;color:var(--ink);font-size:10px;text-transform:uppercase;letter-spacing:1.1px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:all .22s ease;white-space:nowrap}
+.icon-btn:hover{background:var(--off);border-color:var(--line);color:var(--wine);transform:translateY(-1px)}
+.icon-btn.admin-pill{border-color:var(--gold);color:var(--deep);padding:0 12px;background:rgba(199,154,82,.07)}
+.icon-btn.admin-pill:hover{background:var(--deep);border-color:var(--deep);color:#fff}
+.badge{position:absolute;top:1px;right:0;background:var(--gold);color:#fff;font-size:9px;font-weight:600;min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center}
 .badge.wine{background:var(--wine)}
+.nav-cta-wa{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;background:var(--green);color:#fff;font-size:9.5px;text-transform:uppercase;letter-spacing:1.2px;white-space:nowrap;box-shadow:0 8px 20px rgba(36,122,90,.18);transition:transform .22s ease,background .22s ease,box-shadow .22s ease}
+.nav-cta-wa:hover{background:#1c6248;transform:translateY(-2px);box-shadow:0 12px 26px rgba(36,122,90,.28)}
 .nav-toggle{display:none;background:none;border:0;width:36px;height:36px;padding:6px;cursor:pointer}
 .nav-toggle span{display:block;height:2px;background:var(--ink);margin:5px 0}
 
@@ -46,8 +53,10 @@ section{scroll-margin-top:86px}
 .split-head .section-lead{margin-left:0}
 .text-link{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid var(--wine);color:var(--wine);padding-bottom:5px;display:inline-block}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 24px;border-radius:999px;font-size:10px;text-transform:uppercase;letter-spacing:1.4px;border:1px solid transparent;cursor:pointer;transition:.2s ease}
-.btn:hover{transform:translateY(-1px)}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 26px;border-radius:999px;font-size:10px;text-transform:uppercase;letter-spacing:1.5px;border:1px solid transparent;cursor:pointer;transition:transform .24s cubic-bezier(.2,.7,.2,1),box-shadow .24s ease,background .24s ease,border-color .24s ease,color .24s ease}
+.btn::before{content:"";position:absolute;inset:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);transform:translateX(-160%) skewX(-20deg);transition:transform .6s ease;pointer-events:none}
+.btn:hover::before{transform:translateX(320%) skewX(-20deg)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(69,21,29,.16)}
 .btn.sm{min-height:36px;padding:0 16px;font-size:10px}
 .btn-primary{background:var(--deep);color:#fff}
 .btn-primary:hover{background:var(--wine)}
@@ -59,7 +68,9 @@ section{scroll-margin-top:86px}
 .btn-outline-light{border-color:rgba(255,255,255,.5);color:#fff}
 .btn.full{width:100%}
 
-.hero{position:relative;overflow:hidden;background:linear-gradient(105deg,#fff 0%,#faf8f3 70%,#f3eee4 100%);padding:60px 6% 76px;display:grid;grid-template-columns:1.2fr .9fr;gap:48px;align-items:center}
+.hero{position:relative;overflow:hidden;background:linear-gradient(105deg,#fff 0%,#faf8f3 70%,#f3eee4 100%);padding:72px 6% 88px;display:grid;grid-template-columns:1.2fr .9fr;gap:48px;align-items:center}
+.hero-content,.hero-aside{max-width:1440px;position:relative;z-index:2}
+.hero-ornament{position:absolute;top:-120px;right:-110px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(199,154,82,.16),transparent 68%);pointer-events:none;z-index:0}
 .hero-aside{margin-left:auto;text-align:center}
 .hero h1{margin:0;font-family:"Cormorant Garamond",serif;font-size:clamp(56px,7vw,104px);line-height:.86;font-weight:500;letter-spacing:-2px}
 .hero h1 .line{display:block}
@@ -306,10 +317,54 @@ table.adm th{background:var(--off);font-size:9.5px;text-transform:uppercase;lett
 .toast-wrap{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:120;display:grid;gap:6px;pointer-events:none}
 .toast{background:var(--deep);color:#fff;padding:10px 18px;border-radius:999px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 
+/* Interactive Cursor Hover Spotlight & Luxury Trailing Cursor */
+.category-card,.product-card,.yt-theme,.look,.logo-frame{--mx:50%;--my:50%;position:relative}
+.product-media::after,.yt-theme::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s ease;background:radial-gradient(280px circle at var(--mx) var(--my),rgba(199,154,82,.26),transparent 62%)}
+.product-card:hover .product-media::after,.yt-theme:hover::after{opacity:1}
+.yt-theme{overflow:hidden}
+.category-card::before,.look::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .35s ease;background:radial-gradient(300px circle at var(--mx) var(--my),rgba(231,205,160,.28),transparent 60%)}
+.category-card:hover::before,.look:hover::before{opacity:1}
+.logo-frame{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s ease}
+.logo-frame:hover{box-shadow:0 28px 65px rgba(121,21,42,.16)}
+
+/* Custom Gold Halo Trailing Cursor (desktop mouse only) */
+.hom-cursor-dot,.hom-cursor-ring{display:none}
+@media(pointer:fine){
+  html.motion .hom-cursor-dot,
+  html.motion .hom-cursor-ring{
+    display:block;position:fixed;left:0;top:0;pointer-events:none;z-index:200;
+    transform:translate(-50%,-50%);border-radius:50%;opacity:0;
+    transition:opacity .25s ease,width .25s ease,height .25s ease,background-color .25s ease,border-color .25s ease;
+  }
+  html.motion .hom-cursor-dot{
+    width:6px;height:6px;background:var(--wine);
+  }
+  html.motion .hom-cursor-ring{
+    width:32px;height:32px;border:1.5px solid rgba(199,154,82,.75);background:rgba(199,154,82,.05);
+  }
+  html.motion .hom-cursor-ring.hover{
+    width:54px;height:54px;border-color:var(--wine);background:rgba(121,21,42,.08);
+  }
+  html.motion .hom-cursor-dot.hover{
+    width:8px;height:8px;background:var(--gold);
+  }
+  html.motion .hom-cursor-dot.visible,
+  html.motion .hom-cursor-ring.visible{opacity:1}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .hom-cursor-dot,.hom-cursor-ring{display:none !important}
+  html.motion .strip-track,html.motion .frame-line rect,html.motion .frame-sweep{animation:none !important}
+}
+
+@media(max-width:1200px){
+  .nav-cta-wa{display:none}
+}
 @media(max-width:1050px){
   .nav-toggle{display:block}
-  .site-nav{display:none;position:absolute;left:0;right:0;top:100%;background:var(--paper);flex-direction:column;padding:18px;border-bottom:1px solid var(--line)}
+  .site-nav{display:none;position:absolute;left:0;right:0;top:100%;background:var(--paper);flex-direction:column;padding:18px;border-bottom:1px solid var(--line);box-shadow:0 16px 32px rgba(69,21,29,.08)}
   .site-nav.open{display:flex}
+  .mobile-admin-link{display:block}
   .hero,.yt-layout,.about-grid,.contact-grid,.pdp-grid{grid-template-columns:1fr}
   .hero-aside{margin:0 auto}
   .category-grid,.shorts-row,.ig-grid,.kpi-grid{grid-template-columns:repeat(2,1fr)}

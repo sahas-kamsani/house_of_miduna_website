@@ -525,3 +525,55 @@ updateCounts();
 renderProducts();
 renderCart();
 renderWishlist();
+
+// Mobile Admin button inside drawer
+document.getElementById("open-admin-mobile")?.addEventListener("click", () => {
+  document.getElementById("site-nav").classList.remove("open");
+  renderAdmin();
+  document.getElementById("admin-modal").hidden = false;
+});
+
+// Luxury Cursor-Hover Trail + Interactive Card Spotlight (desktop mouse only)
+if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+  const dot = document.getElementById("hom-cursor-dot");
+  const ring = document.getElementById("hom-cursor-ring");
+  if (dot && ring) {
+    let tx = -100, ty = -100, rx = -100, ry = -100;
+    const INTERACTIVE = "a, button, summary, input, select, textarea, .product-media, .category-card, .look, .yt-theme, .short-card";
+    window.addEventListener("mousemove", (e) => {
+      tx = e.clientX;
+      ty = e.clientY;
+      dot.style.left = tx + "px";
+      dot.style.top = ty + "px";
+      dot.classList.add("visible");
+      ring.classList.add("visible");
+
+      // Spotlight glow inside cards under cursor
+      const card = e.target.closest(".product-card, .category-card, .yt-theme, .look, .logo-frame");
+      if (card) {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--mx", ((e.clientX - rect.left) / rect.width) * 100 + "%");
+        card.style.setProperty("--my", ((e.clientY - rect.top) / rect.height) * 100 + "%");
+      }
+
+      // Expand gold halo on interactive hover targets
+      const hoverable = Boolean(e.target.closest(INTERACTIVE));
+      dot.classList.toggle("hover", hoverable);
+      ring.classList.toggle("hover", hoverable);
+    }, { passive: true });
+
+    document.addEventListener("mouseleave", () => {
+      dot.classList.remove("visible");
+      ring.classList.remove("visible");
+    });
+
+    const animateRing = () => {
+      rx += (tx - rx) * 0.16;
+      ry += (ty - ry) * 0.16;
+      ring.style.left = rx + "px";
+      ring.style.top = ry + "px";
+      requestAnimationFrame(animateRing);
+    };
+    requestAnimationFrame(animateRing);
+  }
+}
