@@ -12,7 +12,6 @@ export default function CartPage() {
     cart,
     cartSubtotal,
     updateQty,
-    updatePaymentMode,
     removeFromCart,
     couponCode,
     setCouponCode,
@@ -88,20 +87,8 @@ export default function CartPage() {
                 {item.is_preorder && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span className="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
-                      Pre-Order · Est. Dispatch {item.preorder_dispatch_date || "TBA"}
+                      Pre-Order · Full Payment · Est. Dispatch {item.preorder_dispatch_date || "TBA"}
                     </span>
-                    <button
-                      onClick={() => updatePaymentMode(item.key, "advance")}
-                      className={`text-[11px] px-2.5 py-1 rounded-lg border ${item.payment_mode === "advance" ? "border-[#79152a] text-[#79152a] bg-[#79152a]/5 font-medium" : "border-[#ddd5ca] text-[#756e67]"}`}
-                    >
-                      {item.preorder_advance_percent}% Advance
-                    </button>
-                    <button
-                      onClick={() => updatePaymentMode(item.key, "full")}
-                      className={`text-[11px] px-2.5 py-1 rounded-lg border ${item.payment_mode === "full" ? "border-[#79152a] text-[#79152a] bg-[#79152a]/5 font-medium" : "border-[#ddd5ca] text-[#756e67]"}`}
-                    >
-                      Full Payment
-                    </button>
                   </div>
                 )}
 

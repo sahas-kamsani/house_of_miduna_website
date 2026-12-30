@@ -6,7 +6,7 @@ const COUPONS = {
 
 const DEFAULT_CONTENT = {
   top_bar: "Delivery across India · 10–15 days · Free shipping ₹3,999+ · Code: MIDHUNA10",
-  marquee: "New Arrivals, Sarees, Dresses, Frocks, Pre-Orders (50% Advance), Free Shipping ₹3,999+, Code: MIDHUNA10, @Varshithagoud3107, Dress Your Confidence",
+  marquee: "New Arrivals, Sarees, Dresses, Frocks, Pre-Orders, Free Shipping ₹3,999+, Code: MIDHUNA10, @Varshithagoud3107, Dress Your Confidence",
   hero_eyebrow: "House of Midhuna",
   hero_line1: "Dress Your",
   hero_highlight: "Confidence",
@@ -66,12 +66,12 @@ const DEFAULT_PRODUCTS = [
     color: "Forest Green",
     isPreorder: true,
     dispatch: "18 Jan 2027",
-    advancePct: 50,
-    badge: "Pre-Order · 50% Adv",
+    advancePct: 100,
+    badge: "Pre-Order",
     fabric: "Handloom tissue-cotton silk with woven lotus butis & soft cotton lining. Dry clean only.",
     desc: "Deep forest green festive frock adorned with scattered colourful lotus weaves & antique-gold peacock Paithani border.",
     images: ["assets/hom-forest-lotus-front.jpg", "assets/hom-forest-lotus-flare.jpg"],
-    reviews: [{ author: "Meera R.", rating: 5, comment: "Booked on 50% advance — worth every rupee!" }],
+    reviews: [{ author: "Meera R.", rating: 5, comment: "Pre-ordered online — worth every rupee!" }],
   },
   {
     id: 3,
@@ -132,7 +132,7 @@ const DEFAULT_PRODUCTS = [
     color: "Rose Wine",
     isPreorder: true,
     dispatch: "22 Jan 2027",
-    advancePct: 50,
+    advancePct: 100,
     badge: "Pre-Order · Saree",
     fabric: "Handloom silk organza with fine gold zari motifs. Dry clean only.",
     desc: "Feather-light Banarasi organza saree in dusty rose-wine with delicate floral zari butis.",
@@ -144,7 +144,7 @@ const DEFAULT_PRODUCTS = [
 const SEED_ORDERS = [
   { id: "HOM-2026-1001", source: "WEBSITE", name: "Ananya Reddy", total: 8950, paid: 8950, status: "Delivered", items: "Heritage Wine Kanjeevaram Saree ×1", eta: "Delivered", courier: "Delhivery (DEL984512340)" },
   { id: "HOM-2026-1002", source: "WHATSAPP", name: "Kavya Menon", total: 3499, paid: 3499, status: "Dispatched", items: "Vermilion Red Lotus Paithani Frock ×1", eta: "10–15 days", courier: "Blue Dart (BD776621098)" },
-  { id: "HOM-2026-1003", source: "WEBSITE", name: "Priya Sharma", total: 3699, paid: 1850, status: "Pre-Order Waiting", items: "Forest Green Lotus Paithani Frock ×1 (50% Adv)", eta: "Dispatch ~18 Jan 2027", courier: "Shiprocket" },
+  { id: "HOM-2026-1003", source: "WEBSITE", name: "Priya Sharma", total: 3699, paid: 3699, status: "Pre-Order Waiting", items: "Forest Green Lotus Paithani Frock ×1 (Pre-Order)", eta: "Dispatch ~18 Jan 2027", courier: "Shiprocket" },
 ];
 
 const loadLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -299,7 +299,7 @@ window.toggleWish = (id) => {
 
 window.quickAdd = (id) => {
   const p = PRODUCTS.find((x) => x.id === id);
-  addToCart(p, p.sizes[0], p.isPreorder ? "advance" : "full");
+  addToCart(p, p.sizes[0], "full");
 };
 
 function addToCart(p, size, mode) {
@@ -323,9 +323,8 @@ function getTotals() {
   const after = Math.max(0, subtotal - discount);
   const shipping = cart.length === 0 ? 0 : (after >= 3999 ? 0 : 99);
   const total = after + shipping;
-  const payableRatio = subtotal > 0 ? cart.reduce((s, i) => s + i.price * i.qty * (i.isPreorder && i.mode === "advance" ? i.advancePct / 100 : 1), 0) / subtotal : 1;
-  const payableNow = Math.round(after * payableRatio) + shipping;
-  return { subtotal, discount, shipping, total, payableNow, hasAdvance: payableNow < total };
+  const payableNow = total;
+  return { subtotal, discount, shipping, total, payableNow, hasAdvance: false };
 }
 
 function renderCart() {
@@ -338,7 +337,7 @@ function renderCart() {
         <img src="${i.img}" alt="${i.name}" />
         <div class="cart-row-info">
           <h4>${i.name}</h4>
-          <p class="tiny">${i.size}${i.isPreorder ? ` · Pre-Order (${i.mode === "advance" ? i.advancePct + "% Adv" : "Full"})` : ""}</p>
+          <p class="tiny">${i.size}${i.isPreorder ? " · Pre-Order (Full Payment)" : ""}</p>
           <strong>${inr(i.price * i.qty)}</strong>
           <div class="cart-qty">
             <button onclick="chgQty('${i.key}',-1)">-</button>
@@ -400,7 +399,7 @@ window.openPdp = (id) => {
   const p = PRODUCTS.find((x) => x.id === id);
   activePdp = p;
   pdpSize = p.sizes[0];
-  pdpMode = p.isPreorder ? "advance" : "full";
+  pdpMode = "full";
   document.getElementById("pdp-meta").textContent = `${p.category} · ${p.sku}`;
   document.getElementById("pdp-title").textContent = p.name;
   document.getElementById("pdp-price").textContent = inr(p.price);
@@ -433,11 +432,7 @@ function renderPdpPreorder() {
   const box = document.getElementById("pdp-preorder-box");
   if (!activePdp.isPreorder) { box.hidden = true; return; }
   box.hidden = false;
-  box.innerHTML = `<strong>Pre-Order Reservation</strong> · Est. Dispatch <strong>${activePdp.dispatch}</strong>
-    <div class="mode-btns">
-      <button type="button" class="mode-btn ${pdpMode === "advance" ? "active" : ""}" onclick="pdpMode='advance';renderPdpPreorder()">Pay 50% Advance<br><strong>${inr(activePdp.price * 0.5)}</strong></button>
-      <button type="button" class="mode-btn ${pdpMode === "full" ? "active" : ""}" onclick="pdpMode='full';renderPdpPreorder()">Pay Full Amount<br><strong>${inr(activePdp.price)}</strong></button>
-    </div>`;
+  box.innerHTML = `<strong>Pre-Order Reservation</strong> · Est. Dispatch <strong>${activePdp.dispatch}</strong><p class="tiny" style="margin-top:6px">Full online payment of <strong>${inr(activePdp.price)}</strong> secures your piece with priority dispatch updates.</p>`;
 }
 function syncPdpWa() {
   document.getElementById("pdp-wa-link").href = waUrl(`Hi House of Midhuna,\nI would like to ${activePdp.isPreorder ? "pre-order" : "order"}:\n• ${activePdp.name} (${activePdp.sku})\n• Size: ${pdpSize}\n• Price: ${inr(activePdp.price)}`);
@@ -719,8 +714,8 @@ document.getElementById("adm-prod-form")?.addEventListener("submit", (e) => {
     stockBySize: { ...apVariants },
     isPreorder: isPre,
     dispatch: isPre ? "15–20 Days" : undefined,
-    advancePct: 50,
-    badge: isPre ? "Pre-Order · 50% Adv" : "New Arrival",
+    advancePct: 100,
+    badge: isPre ? "Pre-Order" : "New Arrival",
     fabric: document.getElementById("ap-fabric").value.trim() || "Handpicked premium fabric.",
     desc: document.getElementById("ap-desc").value.trim() || "Curated House of Midhuna silhouette.",
     images: [img],

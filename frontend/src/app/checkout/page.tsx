@@ -342,7 +342,7 @@ export default function CheckoutPage() {
                     <p className="text-xs font-medium text-[#2c2724] truncate">{item.name}</p>
                     <p className="text-[11px] text-[#756e67]">
                       {item.size} · Qty {item.quantity}
-                      {item.is_preorder ? ` · ${item.payment_mode === "advance" ? "Advance" : "Full"} Pre-Order` : ""}
+                      {item.is_preorder ? " · Pre-Order" : ""}
                     </p>
                   </div>
                   <strong className="text-xs">{formatINR(item.unit_price * item.quantity)}</strong>

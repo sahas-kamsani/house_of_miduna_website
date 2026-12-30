@@ -67,7 +67,7 @@ const CATEGORY_CARDS = [
   {
     num: "04",
     title: "Pre-Order Edit",
-    desc: "Reserve upcoming embroidered styles with 50% advance booking.",
+    desc: "Reserve upcoming embroidered styles with full online payment & priority dispatch.",
     href: "/pre-orders",
     bg: "bg-[#baa58e]",
     img: "/images/hom-leaf-gather-front.jpg",
@@ -603,7 +603,7 @@ export default function HomePage() {
             <ul className="mt-7 space-y-2.5 font-serif-display text-[17px] text-white/92">
               <li>• Ethnic, western, fusion &amp; daily wear</li>
               <li>• Delivered across India in 10–15 days</li>
-              <li>• Pre-orders with 50% advance booking</li>
+              <li>• Pre-orders with full online payment &amp; tracking</li>
               <li>• Personal styling &amp; orders on WhatsApp</li>
             </ul>
           </div>

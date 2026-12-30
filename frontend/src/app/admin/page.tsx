@@ -969,7 +969,7 @@ export default function AdminDashboardPage() {
                   is_featured: true,
                   is_preorder: false,
                   preorder_dispatch_date: "",
-                  preorder_advance_percent: 50,
+                  preorder_advance_percent: 100,
                   media: [],
                   variants: [
                     { size: "S", color: "Wine", color_hex: "#79152a", stock_qty: 8 },
@@ -1774,9 +1774,8 @@ export default function AdminDashboardPage() {
               ))}
             </div>
             {editingProduct.is_preorder && (
-              <div className="grid grid-cols-2 gap-3">
-                <input placeholder="Est. Dispatch Date (e.g. 20 Jan 2027)" value={editingProduct.preorder_dispatch_date || ""} onChange={(e) => setEditingProduct({ ...editingProduct, preorder_dispatch_date: e.target.value })} className="h-10 px-3 rounded-lg bg-amber-50 border border-amber-300 text-sm" />
-                <input type="number" placeholder="Advance %" value={editingProduct.preorder_advance_percent || 50} onChange={(e) => setEditingProduct({ ...editingProduct, preorder_advance_percent: Number(e.target.value) })} className="h-10 px-3 rounded-lg bg-amber-50 border border-amber-300 text-sm" />
+              <div>
+                <input placeholder="Est. Dispatch Date (e.g. 20 Jan 2027)" value={editingProduct.preorder_dispatch_date || ""} onChange={(e) => setEditingProduct({ ...editingProduct, preorder_dispatch_date: e.target.value })} className="w-full h-10 px-3 rounded-lg bg-amber-50 border border-amber-300 text-sm" />
               </div>
             )}
 

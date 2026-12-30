@@ -155,7 +155,7 @@ def seed_database():
             "sku": "HOM-SAR-002",
             "category_id": sarees.id,
             "collection_tag": "Silk Drape",
-            "description": "Feather-light Banarasi organza saree in dusty rose-wine with delicate floral zari butis. Available on limited loom pre-order with 50% advance booking.",
+            "description": "Feather-light Banarasi organza saree in dusty rose-wine with delicate floral zari butis. Available on limited loom pre-order with full online booking.",
             "fabric_details": "Handloom Silk Organza with fine gold zari motifs. Includes matching tailored-ready blouse fabric.",
             "care_instructions": "Dry clean only. Steam lightly from reverse side; never wring.",
             "size_chart_json": saree_size_chart,
@@ -166,7 +166,7 @@ def seed_database():
             "is_featured": True,
             "is_preorder": True,
             "preorder_dispatch_date": (now + timedelta(days=18)).strftime("%d %b %Y"),
-            "preorder_advance_percent": 50,
+            "preorder_advance_percent": 100,
             "media_json": [
                 {"url": "/images/saree-rose-banarasi.jpg", "type": "image", "alt": "Rose-Wine Banarasi Organza Saree"},
                 {"url": "/images/saree-kanjeevaram.jpg", "type": "image", "alt": "Styling drape inspiration"},
@@ -265,7 +265,7 @@ def seed_database():
             "sku": "HOM-FRK-002",
             "category_id": frocks.id,
             "collection_tag": "Heritage Bloom",
-            "description": "Deep forest green festive frock adorned with scattered colourful lotus weaves and a wide antique-gold peacock Paithani border. Available on pre-order with 50% advance booking.",
+            "description": "Deep forest green festive frock adorned with scattered colourful lotus weaves and a wide antique-gold peacock Paithani border. Available on pre-order with full online booking.",
             "fabric_details": "Handloom tissue-cotton silk with woven lotus butis and full inner lining.",
             "care_instructions": "Dry clean only. Steam lightly on reverse side.",
             "size_chart_json": default_size_chart,
@@ -276,7 +276,7 @@ def seed_database():
             "is_featured": True,
             "is_preorder": True,
             "preorder_dispatch_date": (now + timedelta(days=18)).strftime("%d %b %Y"),
-            "preorder_advance_percent": 50,
+            "preorder_advance_percent": 100,
             "media_json": [
                 {"url": "/images/hom-forest-lotus-front.jpg", "type": "image", "alt": "Forest Green Lotus Paithani Frock front view"},
                 {"url": "/images/hom-forest-lotus-flare.jpg", "type": "image", "alt": "Forest Green Lotus Paithani Frock flare detail"},
@@ -372,7 +372,7 @@ def seed_database():
                 author_name="Sravanthi K.",
                 rating=5,
                 title="Worth the pre-order wait",
-                comment="Paid 50% advance seamlessly and received updates until dispatch. The organza sheen is breathtaking.",
+                comment="Pre-ordered seamlessly with full online payment and received updates until dispatch. The organza sheen is breathtaking.",
                 is_verified_purchase=True,
             ),
         ]
@@ -591,9 +591,9 @@ def seed_database():
     db.session.add_all(
         [
             Faq(question="What is your delivery timeline across India?", answer="Standard orders are carefully quality-checked, packed, and delivered within 10–15 business days across serviceable Indian PIN codes. Pre-order pieces ship on the estimated dispatch date shown on the product page.", category="Orders & Shipping", display_order=1),
-            Faq(question="How do pre-orders and advance payments work?", answer="You can reserve limited-run pre-order pieces by paying either 50% advance or the full amount online. We share status updates via email and send a balance payment link before dispatch.", category="Pre-Orders", display_order=2),
+            Faq(question="How do pre-orders work?", answer="You can reserve limited-run pre-order pieces by paying the full amount online. We share status updates via email and WhatsApp until dispatch.", category="Pre-Orders", display_order=2),
             Faq(question="Can I place my order directly on WhatsApp?", answer="Yes! Every product page features a WhatsApp ordering button pre-filled with the product name, SKU, size, colour, and price. Orders placed via WhatsApp are tracked inside our unified order system just like website orders.", category="WhatsApp Orders", display_order=3),
-            Faq(question="Do you offer Cash on Delivery (COD)?", answer="Yes, COD is available on most ready-to-ship domestic orders across serviceable PIN codes (a small ₹49 handling fee applies). Pre-orders require online advance or full payment.", category="Payments", display_order=4),
+            Faq(question="Do you offer Cash on Delivery (COD)?", answer="Yes, COD is available on most ready-to-ship domestic orders across serviceable PIN codes (a small ₹49 handling fee applies). Pre-orders require full online payment.", category="Payments", display_order=4),
             Faq(question="What is your return and exchange policy?", answer="Unworn pieces with original tags intact are eligible for size exchange or store credit/return within 7 days of delivery. An unboxing video is recommended for damaged-item claims.", category="Returns & Exchanges", display_order=5),
             Faq(question="How do I care for silk and organza garments?", answer="All pure silk, Kanjeevaram, Banarasi organza, and tissue pieces should be dry cleaned only and stored folded inside breathable muslin bags away from direct sunlight.", category="Care", display_order=6),
         ]

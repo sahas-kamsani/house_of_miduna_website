@@ -80,17 +80,11 @@ def order_quote():
         unit_price = variant.price_override if (variant and variant.price_override is not None) else product.base_price
         line_total = unit_price * qty
         subtotal += line_total
-        mode = item.get("payment_mode") or "full"
         if product.is_preorder:
             has_preorder = True
             if product.preorder_dispatch_date:
                 preorder_dates.append(product.preorder_dispatch_date)
-            if mode == "advance":
-                payable_now_subtotal += line_total * (product.preorder_advance_percent / 100.0)
-            else:
-                payable_now_subtotal += line_total
-        else:
-            payable_now_subtotal += line_total
+        payable_now_subtotal += line_total
 
     discount = 0.0
     coupon_error = None
@@ -171,17 +165,11 @@ def create_order():
         unit_price = variant.price_override if (variant and variant.price_override is not None) else product.base_price
         line_total = unit_price * qty
         subtotal += line_total
-        mode = item.get("payment_mode") or "full"
         if product.is_preorder:
             has_preorder = True
             if product.preorder_dispatch_date:
                 preorder_dates.append(product.preorder_dispatch_date)
-            if mode == "advance":
-                payable_now_subtotal += line_total * (product.preorder_advance_percent / 100.0)
-            else:
-                payable_now_subtotal += line_total
-        else:
-            payable_now_subtotal += line_total
+        payable_now_subtotal += line_total
 
         media = product.media_json or []
         img = next((m.get("url") for m in media if m.get("type", "image") == "image"), "/images/logo.png")
@@ -198,7 +186,7 @@ def create_order():
                 quantity=qty,
                 line_total=line_total,
                 is_preorder=product.is_preorder,
-                payment_mode=mode,
+                payment_mode="full",
             )
         )
 
@@ -223,8 +211,8 @@ def create_order():
     balance_due = round(max(0.0, total - payable_now), 2)
 
     is_cod = payment_method == "cod"
-    if is_cod and has_preorder and balance_due == 0:
-        return jsonify({"error": "Pre-orders require online advance or full payment."}), 400
+    if is_cod and has_preorder:
+        return jsonify({"error": "Pre-orders require online full payment."}), 400
 
     order_number = generate_order_number()
     eta_text = (

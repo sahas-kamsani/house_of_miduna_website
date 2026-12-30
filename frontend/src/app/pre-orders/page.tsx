@@ -29,13 +29,13 @@ export default function PreOrdersPage() {
             Pre-Order <em className="text-[#e7cda0]">Collection</em>
           </h1>
           <p className="mt-4 max-w-2xl font-serif-display text-xl text-white/75 leading-relaxed">
-            Reserve exclusive weaves before they sell out. Pay a 50% advance or full amount
-            online, view estimated dispatch dates clearly, and receive milestone status updates.
+            Reserve exclusive weaves before they sell out. Full online payment secures your
+            made-to-order piece with clear dispatch dates and milestone status updates.
           </p>
 
           <div className="mt-10 grid sm:grid-cols-3 gap-5 max-w-4xl">
             {[
-              { icon: CreditCard, title: "50% Advance or Full Pay", desc: "Choose flexible Razorpay advance booking or settle in full upfront." },
+              { icon: CreditCard, title: "Full Online Payment", desc: "Pay securely via Razorpay UPI, cards, or net banking to reserve your piece." },
               { icon: Calendar, title: "Clear Dispatch Dates", desc: "Estimated dispatch date is shown on each product & order confirmation." },
               { icon: CheckCircle2, title: "Status Updates", desc: "Receive email updates as your piece moves from loom to doorstep." },
             ].map(({ icon: Icon, title, desc }) => (
@@ -71,7 +71,7 @@ export default function PreOrdersPage() {
                     Est. Dispatch: <strong className="text-[#45151d]">{product.preorder_dispatch_date || "TBA"}</strong>
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium">
-                    {product.preorder_advance_percent}% Advance Open
+                    Pre-Order · Full Payment
                   </span>
                 </div>
               </div>

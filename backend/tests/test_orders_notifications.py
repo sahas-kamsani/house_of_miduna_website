@@ -191,7 +191,7 @@ def test_preorder_advance_balance_link_and_insufficient_stock(app, client, admin
     )
     assert fail.status_code == 400
 
-    # Pre-order 50% advance payment
+    # Pre-orders always require full online payment (even if client sends payment_mode="advance")
     po = client.post(
         "/api/orders",
         json={
@@ -203,10 +203,17 @@ def test_preorder_advance_balance_link_and_insufficient_stock(app, client, admin
     )
     assert po.status_code == 201
     po_data = po.get_json()
-    assert po_data["payable_now"] == 3000.0  # 50% of 6000 (free shipping >= 3999)
-    assert po_data["order"]["balance_due"] == 3000.0
+    assert po_data["payable_now"] == 6000.0  # full amount enforced (free shipping >= 3999)
+    assert po_data["order"]["balance_due"] == 0.0
 
-    oid = po_data["order"]["id"]
-    blink = client.post(f"/api/admin/orders/{oid}/balance-link", headers=admin_headers)
-    assert blink.status_code == 200
-    assert "balance_payment_link" in blink.get_json()
+    # COD for pre-order must be rejected
+    po_cod = client.post(
+        "/api/orders",
+        json={
+            "email": "pre@test.com",
+            "payment_method": "cod",
+            "shipping_address": _sample_address(),
+            "items": [{"product_id": pre_id, "variant_id": v_pre_id, "quantity": 1}],
+        },
+    )
+    assert po_cod.status_code == 400

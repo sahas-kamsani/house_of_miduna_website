@@ -283,7 +283,7 @@ def admin_create_product():
         is_featured=bool(data.get("is_featured", False)),
         is_preorder=bool(data.get("is_preorder", False)),
         preorder_dispatch_date=(data.get("preorder_dispatch_date") or "").strip() or None,
-        preorder_advance_percent=int(data.get("preorder_advance_percent") or 50),
+        preorder_advance_percent=100,
         media_json=media,
     )
     db.session.add(product)
@@ -721,7 +721,7 @@ def admin_create_whatsapp_order():
             quantity=quantity,
             line_total=subtotal,
             is_preorder=is_preorder,
-            payment_mode="advance" if (is_preorder and balance_due > 0) else "full",
+            payment_mode="full",
         )
     )
     db.session.flush()

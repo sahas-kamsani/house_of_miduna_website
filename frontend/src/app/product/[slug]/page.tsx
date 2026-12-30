@@ -34,7 +34,6 @@ export default function ProductDetailPage() {
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [qty, setQty] = useState(1);
-  const [paymentMode, setPaymentMode] = useState<"full" | "advance">("advance");
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
 
   // PIN code serviceability
@@ -61,7 +60,6 @@ export default function ProductDetailPage() {
         setActiveMediaIdx(0);
         setSelectedSize(p.sizes[0] || "Free Size");
         setSelectedColor(p.colors[0]?.name || "");
-        setPaymentMode(p.is_preorder ? "advance" : "full");
         trackEvent("product_view", { product_id: p.id, category_id: p.category_id });
       })
       .catch(() => setProduct(null))
@@ -110,8 +108,8 @@ export default function ProductDetailPage() {
       quantity: qty,
       is_preorder: product.is_preorder,
       preorder_dispatch_date: product.preorder_dispatch_date,
-      preorder_advance_percent: product.preorder_advance_percent,
-      payment_mode: product.is_preorder ? paymentMode : "full",
+      preorder_advance_percent: 100,
+      payment_mode: "full",
     });
     if (buyNow) router.push("/checkout");
     else setCartOpen(true);
@@ -313,47 +311,18 @@ export default function ProductDetailPage() {
             {product.description}
           </p>
 
-          {/* Pre-order Payment Mode Box */}
+          {/* Pre-order Notice (Full Payment Required) */}
           {product.is_preorder && (
-            <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs text-amber-900">
+            <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
                 <span className="font-semibold uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles size={13} /> Pre-Order Reservation
+                  <Sparkles size={13} /> Pre-Order · Full Payment
                 </span>
                 <span>Est. Dispatch: <strong>{product.preorder_dispatch_date || "TBA"}</strong></span>
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  onClick={() => setPaymentMode("advance")}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    paymentMode === "advance"
-                      ? "bg-white border-[#79152a] shadow-sm"
-                      : "border-amber-200/80 text-amber-900/75"
-                  }`}
-                >
-                  <p className="text-xs font-semibold text-[#2c2724]">
-                    Pay {product.preorder_advance_percent}% Advance
-                  </p>
-                  <p className="text-sm font-semibold text-[#79152a] mt-0.5">
-                    {formatINR(displayPrice * (product.preorder_advance_percent / 100))}
-                  </p>
-                  <p className="text-[10px] text-[#756e67]">Balance before dispatch</p>
-                </button>
-                <button
-                  onClick={() => setPaymentMode("full")}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    paymentMode === "full"
-                      ? "bg-white border-[#79152a] shadow-sm"
-                      : "border-amber-200/80 text-amber-900/75"
-                  }`}
-                >
-                  <p className="text-xs font-semibold text-[#2c2724]">Pay Full Amount</p>
-                  <p className="text-sm font-semibold text-[#79152a] mt-0.5">
-                    {formatINR(displayPrice)}
-                  </p>
-                  <p className="text-[10px] text-[#756e67]">Priority dispatch slot</p>
-                </button>
-              </div>
+              <p className="text-xs text-amber-900/80">
+                Full online payment of <strong>{formatINR(displayPrice)}</strong> secures your made-to-order piece with priority dispatch updates.
+              </p>
             </div>
           )}
 

@@ -12,20 +12,11 @@ export default function CartDrawer() {
     cartOpen,
     setCartOpen,
     updateQty,
-    updatePaymentMode,
     removeFromCart,
     cartSubtotal,
   } = useApp();
 
   if (!cartOpen) return null;
-
-  const payableNow = cart.reduce((sum, item) => {
-    const line = item.unit_price * item.quantity;
-    if (item.is_preorder && item.payment_mode === "advance") {
-      return sum + line * (item.preorder_advance_percent / 100);
-    }
-    return sum + line;
-  }, 0);
 
   return (
     <div className="fixed inset-0 z-[90] flex justify-end">
@@ -117,32 +108,10 @@ export default function CartDrawer() {
                     {item.size} {item.color ? `· ${item.color}` : ""}
                   </p>
                   {item.is_preorder && (
-                    <div className="mt-1.5 space-y-1">
+                    <div className="mt-1.5">
                       <span className="inline-block text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                        Pre-Order · Dispatch ~{item.preorder_dispatch_date || "TBA"}
+                        Pre-Order · Full Pay · Dispatch ~{item.preorder_dispatch_date || "TBA"}
                       </span>
-                      <div className="flex gap-1.5 pt-0.5">
-                        <button
-                          onClick={() => updatePaymentMode(item.key, "advance")}
-                          className={`text-[10px] px-2 py-0.5 rounded border ${
-                            item.payment_mode === "advance"
-                              ? "border-[#79152a] bg-[#79152a]/10 text-[#79152a] font-medium"
-                              : "border-[#e8e2d8] text-[#756e67]"
-                          }`}
-                        >
-                          {item.preorder_advance_percent}% Advance
-                        </button>
-                        <button
-                          onClick={() => updatePaymentMode(item.key, "full")}
-                          className={`text-[10px] px-2 py-0.5 rounded border ${
-                            item.payment_mode === "full"
-                              ? "border-[#79152a] bg-[#79152a]/10 text-[#79152a] font-medium"
-                              : "border-[#e8e2d8] text-[#756e67]"
-                          }`}
-                        >
-                          Full Pay
-                        </button>
-                      </div>
                     </div>
                   )}
                   <div className="mt-2.5 flex items-center justify-between">
@@ -178,12 +147,6 @@ export default function CartDrawer() {
               <span className="text-[#756e67]">Order Total</span>
               <strong className="text-[#2c2724]">{formatINR(cartSubtotal)}</strong>
             </div>
-            {Math.abs(cartSubtotal - payableNow) > 1 && (
-              <div className="flex justify-between text-xs text-amber-800 bg-amber-50 px-3 py-2 rounded-lg">
-                <span>Due Now (Pre-Order Advance)</span>
-                <strong>{formatINR(payableNow)}</strong>
-              </div>
-            )}
             <p className="text-[11px] text-[#756e67]">
               Shipping &amp; coupons calculated at checkout. Est. delivery 10–15 days.
             </p>
