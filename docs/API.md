@@ -15,7 +15,7 @@ Auth header for protected routes: `Authorization: Bearer <JWT>`.
 | `GET` | `/products` | Public | Search, filter (`category`, `search`, `preorder`, `bestseller`, `new_arrival`, `sort`) |
 | `GET` | `/products/<slug>` | Public | Full product details, variants, reviews, related items & WhatsApp order URL |
 | `GET` | `/content` | Public | Live CMS banners, marquee, contact & store settings |
-| `GET` | `/instagram` | Public | Combined Instagram Graph API + admin-saved Reels |
+| `GET` | `/instagram/feed` | Public | Combined Instagram Graph API + admin-saved Reels |
 | `GET` | `/faqs` | Public | Active FAQs |
 | `GET` | `/policies` / `/policies/<slug>` | Public | Legal & shipping policy pages |
 | `POST` | `/support/enquiries` | Public | Contact / styling consultation form |
