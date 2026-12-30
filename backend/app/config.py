@@ -57,6 +57,9 @@ class Config:
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
     SMTP_FROM = os.getenv("SMTP_FROM", "House of Midhuna <houseofmidhuna@gmail.com>")
 
+    # Google Sign-In (OAuth 2.0 Web Client ID)
+    GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+
     UPLOAD_DIR = str(UPLOAD_DIR)
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB max upload (supports short videos)
 

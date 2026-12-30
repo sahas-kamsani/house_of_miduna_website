@@ -22,6 +22,51 @@ function AccountContent() {
   const [phone, setPhone] = useState("");
   const [magicPreview, setMagicPreview] = useState("");
   const [busy, setBusy] = useState(false);
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+  const googleBtnRef = React.useRef<HTMLDivElement | null>(null);
+
+  // Load Google Identity Services button when configured
+  useEffect(() => {
+    if (user || !googleClientId || !googleBtnRef.current) return;
+    const renderGoogle = () => {
+      const g = (window as any).google;
+      if (!g?.accounts?.id || !googleBtnRef.current) return;
+      g.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async (response: { credential?: string }) => {
+          if (!response.credential) return;
+          try {
+            const res = await apiFetch<{ token: string; user: any; created?: boolean }>("/auth/google", {
+              method: "POST",
+              body: JSON.stringify({ credential: response.credential }),
+            });
+            loginWithToken(res.token, res.user);
+            toast(res.created ? `Welcome, ${res.user.full_name}!` : `Welcome back, ${res.user.full_name}!`);
+          } catch (err: any) {
+            toast(err.message || "Google sign-in failed.", "error");
+          }
+        },
+      });
+      googleBtnRef.current.innerHTML = "";
+      g.accounts.id.renderButton(googleBtnRef.current, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        width: 340,
+        text: authMode === "register" ? "signup_with" : "continue_with",
+      });
+    };
+    if ((window as any).google?.accounts?.id) {
+      renderGoogle();
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = renderGoogle;
+    document.head.appendChild(script);
+  }, [user, googleClientId, authMode, loginWithToken, toast]);
 
   // Account data
   const [tab, setTab] = useState(params.get("tab") || "orders");
@@ -145,15 +190,23 @@ function AccountContent() {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-1 bg-[#f6f3ec] p-1 rounded-full text-[10px] uppercase tracking-wider">
-            {(["login", "register", "magic"] as const).map((m) => (
+          <div className="grid grid-cols-3 gap-1 bg-[#f6f3ec] p-1 rounded-full">
+            {([
+              { id: "login", label: "Sign In" },
+              { id: "register", label: "Register" },
+              { id: "magic", label: "Magic Link" },
+            ] as const).map((m) => (
               <button
-                key={m}
+                key={m.id}
                 type="button"
-                onClick={() => setAuthMode(m)}
-                className={`py-2 rounded-full transition-colors ${authMode === m ? "bg-[#45151d] text-white" : "text-[#5e574f]"}`}
+                onClick={() => setAuthMode(m.id)}
+                className={`py-2.5 px-2 rounded-full text-[11px] font-medium uppercase tracking-[1.2px] leading-none transition-colors whitespace-nowrap ${
+                  authMode === m.id
+                    ? "bg-[#45151d] text-white shadow-sm"
+                    : "text-[#5e574f] hover:text-[#45151d]"
+                }`}
               >
-                {m === "magic" ? "Magic Link" : m}
+                {m.label}
               </button>
             ))}
           </div>
@@ -161,8 +214,8 @@ function AccountContent() {
           <form onSubmit={handleAuth} className="space-y-3.5">
             {authMode === "register" && (
               <>
-                <input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
-                <input placeholder="Mobile / WhatsApp Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
+                <input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
+                <input placeholder="Mobile / WhatsApp Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
               </>
             )}
             <input
@@ -171,7 +224,7 @@ function AccountContent() {
               placeholder="Email Address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm"
+              className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
             />
             {authMode !== "magic" && (
               <input
@@ -180,17 +233,45 @@ function AccountContent() {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm"
+                className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
               />
             )}
             <button
               type="submit"
               disabled={busy}
-              className="w-full h-11 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.6px] hover:bg-[#79152a] disabled:opacity-50"
+              className="w-full h-12 rounded-full bg-[#45151d] text-white text-[11px] font-medium uppercase tracking-[1.6px] hover:bg-[#79152a] disabled:opacity-50 transition-colors"
             >
               {busy ? "Please wait..." : authMode === "login" ? "Sign In" : authMode === "register" ? "Create Account" : "Send Sign-In Link"}
             </button>
           </form>
+
+          {/* Divider & Google Sign-In */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 text-[10px] uppercase tracking-[1.8px] text-[#9a8f84]">
+              <span className="h-px flex-1 bg-[#e8e2d8]" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-[#e8e2d8]" />
+            </div>
+            {googleClientId ? (
+              <div ref={googleBtnRef} className="flex justify-center" />
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  toast("Add NEXT_PUBLIC_GOOGLE_CLIENT_ID & GOOGLE_CLIENT_ID in .env to enable Google Sign-In.", "info")
+                }
+                className="w-full h-11 rounded-full border border-[#ddd5ca] bg-white text-[12px] font-medium text-[#2c2724] flex items-center justify-center gap-2.5 hover:border-[#45151d] transition-colors"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+                  <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                </svg>
+                Continue with Google
+              </button>
+            )}
+          </div>
 
           {magicPreview && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">

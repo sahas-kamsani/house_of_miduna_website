@@ -147,6 +147,66 @@ def change_password():
     return jsonify({"updated": True, "message": "Password updated successfully."})
 
 
+@auth_bp.post("/google")
+def google_sign_in():
+    """Verifies a Google Identity Services ID token and signs in / registers the customer."""
+    import requests as http_requests
+
+    client_id = current_app.config.get("GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        return jsonify({"error": "Google Sign-In is not configured yet (set GOOGLE_CLIENT_ID in backend/.env)."}), 503
+
+    data = request.get_json(silent=True) or {}
+    id_token = (data.get("credential") or data.get("id_token") or "").strip()
+    if not id_token:
+        return jsonify({"error": "Missing Google credential token."}), 400
+
+    try:
+        res = http_requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": id_token},
+            timeout=8,
+        )
+        info = res.json()
+    except Exception:
+        return jsonify({"error": "Could not verify Google token."}), 502
+
+    if not res.ok or info.get("aud") != client_id:
+        return jsonify({"error": "Invalid Google sign-in token."}), 401
+    if str(info.get("email_verified")).lower() != "true":
+        return jsonify({"error": "Google email address is not verified."}), 401
+
+    email = (info.get("email") or "").strip().lower()
+    full_name = (info.get("name") or email.split("@")[0].title()).strip()
+    if not email:
+        return jsonify({"error": "Google account did not return an email."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    created = False
+    if not user:
+        user = User(
+            email=email,
+            full_name=full_name,
+            password_hash=hash_password(generate_magic_token()[0]),
+            role="customer",
+        )
+        db.session.add(user)
+        db.session.commit()
+        created = True
+        send_notification(
+            "email",
+            user.email,
+            "Welcome to House of Midhuna",
+            f"Namaste {user.full_name},\n\nYour account was created via Google Sign-In. Welcome to House of Midhuna!",
+        )
+
+    if not user.is_active:
+        return jsonify({"error": "This account is deactivated."}), 403
+
+    token = create_access_token(user)
+    return jsonify({"token": token, "user": user.to_dict(), "created": created})
+
+
 @auth_bp.post("/magic-link/request")
 def request_magic_link():
     data = request.get_json(silent=True) or {}
