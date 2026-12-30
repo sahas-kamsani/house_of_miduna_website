@@ -62,6 +62,17 @@ DEFAULT_SITE_CONTENT = {
     "support_email": "houseofmidhuna@gmail.com",
     "delivery_text": "India (10–15 days)",
     "free_shipping_threshold": 3999,
+    "cod_fee": 49,
+    "low_stock_threshold": 3,
+    "order_prefix": "HOM",
+    "gst_percent": 0,
+    "dispatch_city": "Hyderabad, Telangana",
+    "business_hours": "Mon–Sat · 10:00 AM – 7:00 PM IST",
+    "store_address": "Jubilee Hills, Hyderabad, Telangana 500033",
+    "instagram_handle": "wardrobewins_3107",
+    "youtube_url": "https://www.youtube.com/@Varshithagoud3107",
+    "seo_title": "House of Midhuna | Dress Your Confidence",
+    "seo_description": "Premium Indian women's ethnic wear — Kanjeevaram sarees, embroidered dresses, festive Paithani frocks, and limited pre-orders delivered across India.",
 }
 
 

@@ -27,7 +27,68 @@ export interface ProductVariant {
   price_override?: number | null;
   effective_price: number;
   stock_qty: number;
+  low_stock_threshold?: number;
   is_active: boolean;
+}
+
+export interface InventoryItem {
+  variant_id: number;
+  product_id: number;
+  product_name: string;
+  product_slug: string;
+  category_name: string;
+  primary_image: string;
+  sku: string;
+  size: string;
+  color: string;
+  color_hex: string;
+  stock_qty: number;
+  low_stock_threshold: number;
+  unit_price: number;
+  stock_value: number;
+  is_preorder: boolean;
+  is_active: boolean;
+  status: "in_stock" | "low_stock" | "out_of_stock" | "preorder";
+}
+
+export interface InventorySummary {
+  total_skus: number;
+  total_units: number;
+  inventory_value: number;
+  low_stock_skus: number;
+  out_of_stock_skus: number;
+  preorder_skus: number;
+  default_threshold: number;
+}
+
+export interface StockMovement {
+  id: number;
+  product_id?: number | null;
+  product_name?: string | null;
+  variant_id?: number | null;
+  size?: string | null;
+  color?: string | null;
+  order_id?: number | null;
+  order_number?: string | null;
+  sku?: string | null;
+  delta: number;
+  qty_before: number;
+  qty_after: number;
+  reason: string;
+  note?: string | null;
+  actor_email?: string | null;
+  created_at?: string | null;
+}
+
+export interface NotificationEntry {
+  id: number;
+  channel: string;
+  recipient: string;
+  subject?: string | null;
+  body: string;
+  related_order_number?: string | null;
+  status: string;
+  created_at?: string | null;
 }
 
 export interface Review {
@@ -174,7 +235,11 @@ export interface Order {
   tracking_url?: string | null;
   estimated_delivery_text: string;
   notes?: string | null;
-  status_history: Array<{ status: string; note: string; timestamp: string }>;
+  inventory_deducted?: boolean;
+  inventory_restored?: boolean;
+  masked?: boolean;
+  whatsapp_update_url?: string | null;
+  status_history: Array<{ status: string; note: string; timestamp: string; actor?: string }>;
   items: OrderItem[];
   created_at: string;
 }

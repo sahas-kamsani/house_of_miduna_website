@@ -4,20 +4,27 @@
 
 ---
 
-## Architecture Overview
+## Architecture & Documentation
 
-- **`backend/` — Python 3.13 + Flask REST API + SQLAlchemy**
+- **[System Architecture & Tech Design](docs/ARCHITECTURE.md)** — Mermaid diagrams, ERD, Order/Inventory sequence, state machine, security controls & admin customisation matrix
+- **[REST API Reference](docs/API.md)** — All public, customer, checkout & admin endpoints
+- **[Testing, Linting & CI Guide](docs/TESTING_AND_CI.md)** — Local test/lint commands, CI gates on `main`, and pre-launch checklist
+- **[Deployment Guide](DEPLOYMENT.md)** — Render, Vercel & custom domain setup
+
+### Stack Summary
+- **`backend/` — Python 3.13 + Flask 3.1 REST API + SQLAlchemy**
   - Database: SQLite for zero-config local dev (`backend/instance/hom.db`) — set `DATABASE_URL` in `backend/.env` for PostgreSQL in production.
-  - Auth: Werkzeug password hashing + JWT (`PyJWT`) + Email Magic-Link authentication + Role-based Admin access.
-  - Payments: **Razorpay** adapter (UPI, debit/credit cards, net banking, advance/full pre-order payments, balance payment links, full/partial refunds) with built-in test simulation mode when keys are unset.
-  - Shipping: **Shiprocket** API adapter (India PIN-code serviceability, 10–15 day ETA display, shipping charge calculation, COD availability, AWB tracking) with realistic zone-based fallback.
-  - WhatsApp & Instagram: Free pre-filled click-to-chat (`wa.me/919398062893`), lead logging, **Unified Website + WhatsApp Order Management**, and Instagram profile/feed bridge (`@wardrobewins_3107`).
-  - Analytics: Lightweight first-party event tracking powering daily/unique visitors, most-viewed products, popular categories, add-to-cart, abandoned carts, traffic sources, daily/weekly/monthly sales, and conversion rates.
-  - Uploads & Backups: Secure admin image/video uploads (`/api/uploads`), orders CSV export, and SQLite DB backup download.
+  - Inventory & Orders: Atomic sequential Order IDs (`HOM-YYYY-XXXXXX`), SKU-level **Inventory Management** with immutable **`StockMovement` audit ledger**, auto-restock on cancellation/refund, idempotent payment verification, server-authoritative pricing, and PII masking on public order tracking.
+  - Multi-channel Updates: Automatic email logging/SMTP notifications + one-click pre-filled WhatsApp status update links for every order stage.
+  - Auth: Werkzeug password hashing + JWT (`PyJWT`) + Google Sign-In + Email Magic-Link + brute-force lockout + RBAC Admin access.
+  - Integrations: **Razorpay** (UPI/Cards/NetBanking/pre-order advance/refunds), **Shiprocket** (PIN serviceability, 10–15 day ETA, AWB tracking), **Instagram Graph API** (`@wardrobewins_3107`), first-party analytics, uploads, CSV exports & DB backups.
 
-- **`frontend/` — Next.js 15 App Router + TypeScript + Tailwind CSS + Recharts**
-  - Pages: `/` (Editorial Homepage), `/shop` (Search & Multi-facet Filters), `/pre-orders`, `/product/[slug]`, `/cart`, `/checkout`, `/track-order`, `/account`, `/support`, `/policies/[slug]`, `/admin`.
+- **`frontend/` — Next.js 15 App Router + TypeScript + Tailwind CSS v4 + Recharts**
+  - Pages: `/` (Editorial Homepage), `/shop`, `/pre-orders`, `/product/[slug]`, `/cart`, `/checkout`, `/track-order`, `/account`, `/support`, `/policies/[slug]`, `/admin` (with Inventory, Unified Orders, Notify Customer, Printable Packing Slips, Banners & Store Settings CMS, Assets Library, Security).
   - Proxies `/api/*` directly to Flask (`http://127.0.0.1:5001`) via `next.config.ts`.
+
+- **CI/CD — GitHub Actions (`.github/workflows/ci.yml`)**
+  - Every push & PR to `main` runs `ruff` + `pytest` (backend) and `eslint` + `tsc --noEmit` + `vitest` + `next build` (frontend).
 
 ---
 

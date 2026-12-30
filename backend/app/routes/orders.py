@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-import random
 from flask import Blueprint, g, jsonify, request
 from app.auth_utils import optional_auth
 from app.extensions import db
@@ -13,33 +11,43 @@ from app.models import (
     SupportEnquiry,
 )
 from app.routes.cart_wishlist import evaluate_coupon
+from app.services.inventory import deduct_order_inventory, restore_order_inventory
 from app.services.notifications import send_notification
+from app.services.order_utils import (
+    append_order_history,
+    build_customer_status_update,
+    generate_order_number,
+)
 from app.services.payments import create_payment_order, verify_payment_signature
 from app.services.shipping import check_pincode_serviceability
 
 orders_bp = Blueprint("orders", __name__)
 
-
-def _generate_order_number() -> str:
-    year = datetime.now(timezone.utc).year
-    suffix = random.randint(1000, 9999)
-    candidate = f"HOM-{year}-{suffix}"
-    while Order.query.filter_by(order_number=candidate).first():
-        suffix = random.randint(1000, 9999)
-        candidate = f"HOM-{year}-{suffix}"
-    return candidate
+# Backwards-compatible aliases imported by older callers
+_generate_order_number = generate_order_number
+_append_history = append_order_history
 
 
-def _append_history(order: Order, status: str, note: str):
-    history = list(order.status_history_json or [])
-    history.append(
-        {
-            "status": status,
-            "note": note,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        }
-    )
-    order.status_history_json = history
+def _contact_matches_order(order: Order, contact: str) -> bool:
+    clean = (contact or "").strip().lower()
+    if not clean:
+        return False
+    email_match = bool(order.guest_email and order.guest_email.lower() == clean)
+    phone_digits = "".join(c for c in (order.guest_phone or "") if c.isdigit())
+    contact_digits = "".join(c for c in clean if c.isdigit())
+    phone_match = bool(contact_digits and len(contact_digits) >= 7 and phone_digits.endswith(contact_digits[-10:]))
+    return email_match or phone_match
+
+
+def _is_order_owner_or_admin(order: Order) -> bool:
+    user = getattr(g, "current_user", None)
+    if not user:
+        return False
+    if user.role == "admin":
+        return True
+    if order.user_id and order.user_id == user.id:
+        return True
+    return bool(order.guest_email and user.email and order.guest_email.lower() == user.email.lower())
 
 
 @orders_bp.get("/shipping/pincode/<pincode>")
@@ -64,10 +72,10 @@ def order_quote():
     preorder_dates = []
 
     for item in items:
-        product = Product.query.get(item.get("product_id"))
+        product = db.session.get(Product, item.get("product_id")) if item.get("product_id") else None
         if not product or not product.is_active:
             continue
-        variant = ProductVariant.query.get(item.get("variant_id")) if item.get("variant_id") else None
+        variant = db.session.get(ProductVariant, item.get("variant_id")) if item.get("variant_id") else None
         qty = max(1, int(item.get("quantity") or 1))
         unit_price = variant.price_override if (variant and variant.price_override is not None) else product.base_price
         line_total = unit_price * qty
@@ -94,7 +102,6 @@ def order_quote():
     cod_fee = ship.get("cod_fee", 0) if ship.get("serviceable") else 0
 
     total = max(0.0, subtotal - discount + shipping_charge + cod_fee)
-    # Apply proportional discount to advance amount
     discount_ratio = (discount / subtotal) if subtotal > 0 else 0
     payable_now = max(0.0, payable_now_subtotal * (1 - discount_ratio) + shipping_charge + cod_fee)
     balance_due = max(0.0, round(total - payable_now, 2))
@@ -151,10 +158,12 @@ def create_order():
     order_items_models = []
 
     for item in items:
-        product = Product.query.get(item.get("product_id"))
+        product = db.session.get(Product, item.get("product_id")) if item.get("product_id") else None
         if not product or not product.is_active:
             return jsonify({"error": "One of the selected products is no longer available."}), 400
-        variant = ProductVariant.query.get(item.get("variant_id")) if item.get("variant_id") else None
+        variant = db.session.get(ProductVariant, item.get("variant_id")) if item.get("variant_id") else None
+        if variant and variant.product_id != product.id:
+            return jsonify({"error": "Selected variant does not match the product."}), 400
         qty = max(1, int(item.get("quantity") or 1))
         if variant and not product.is_preorder and variant.stock_qty < qty:
             return jsonify({"error": f"Insufficient stock for {product.name} ({variant.size} / {variant.color})."}), 400
@@ -177,24 +186,19 @@ def create_order():
         media = product.media_json or []
         img = next((m.get("url") for m in media if m.get("type", "image") == "image"), "/images/logo.png")
         order_items_models.append(
-            (
-                OrderItem(
-                    product_id=product.id,
-                    variant_id=variant.id if variant else None,
-                    product_name=product.name,
-                    sku=variant.sku if variant else product.sku,
-                    size=variant.size if variant else item.get("size"),
-                    color=variant.color if variant else item.get("color"),
-                    image_url=img,
-                    unit_price=unit_price,
-                    quantity=qty,
-                    line_total=line_total,
-                    is_preorder=product.is_preorder,
-                    payment_mode=mode,
-                ),
-                variant,
-                product,
-                qty,
+            OrderItem(
+                product_id=product.id,
+                variant_id=variant.id if variant else None,
+                product_name=product.name,
+                sku=variant.sku if variant else product.sku,
+                size=variant.size if variant else item.get("size"),
+                color=variant.color if variant else item.get("color"),
+                image_url=img,
+                unit_price=unit_price,
+                quantity=qty,
+                line_total=line_total,
+                is_preorder=product.is_preorder,
+                payment_mode=mode,
             )
         )
 
@@ -218,11 +222,11 @@ def create_order():
     )
     balance_due = round(max(0.0, total - payable_now), 2)
 
-    order_number = _generate_order_number()
     is_cod = payment_method == "cod"
     if is_cod and has_preorder and balance_due == 0:
         return jsonify({"error": "Pre-orders require online advance or full payment."}), 400
 
+    order_number = generate_order_number()
     eta_text = (
         f"Pre-order dispatch ~{max(preorder_dates)} (+10–15 days delivery)"
         if (has_preorder and preorder_dates)
@@ -256,11 +260,13 @@ def create_order():
     db.session.add(order)
     db.session.flush()
 
-    for oi, variant, product, qty in order_items_models:
+    for oi in order_items_models:
         oi.order_id = order.id
         db.session.add(oi)
-        if is_cod and variant and not product.is_preorder:
-            variant.stock_qty = max(0, variant.stock_qty - qty)
+    db.session.flush()
+
+    if is_cod:
+        deduct_order_inventory(order, reason="order_placed", actor_email=email)
 
     if coupon_obj:
         coupon_obj.used_count = (coupon_obj.used_count or 0) + 1
@@ -272,7 +278,7 @@ def create_order():
 
     payment_payload = None
     if is_cod:
-        _append_history(order, order.status, "COD order placed successfully.")
+        append_order_history(order, order.status, "COD order placed successfully.", actor=email)
         db.session.add(
             AnalyticsEvent(
                 event_type="purchase",
@@ -289,22 +295,34 @@ def create_order():
             notes={"order_number": order.order_number, "email": email},
         )
         order.razorpay_order_id = payment_payload["razorpay_order_id"]
-        _append_history(order, "pending_payment", f"Awaiting payment of ₹{int(round(payable_now)):,}.")
+        append_order_history(
+            order,
+            "pending_payment",
+            f"Order ID generated. Awaiting payment of ₹{int(round(payable_now)):,}.",
+            actor=email,
+        )
 
     db.session.commit()
 
+    payload = order.to_dict()
     if is_cod:
+        update_msg = build_customer_status_update(
+            order,
+            status=order.status,
+            custom_note="Cash on Delivery order confirmed. Please keep the exact amount ready on delivery.",
+        )
         send_notification(
             "email",
             email,
-            f"Order Confirmed: {order.order_number} — House of Midhuna",
-            f"Thank you {order.customer_name}! Your COD order {order.order_number} for ₹{int(total):,} is confirmed.\nEstimated delivery: {order.estimated_delivery_text}",
+            update_msg["subject"],
+            update_msg["email_body"],
             related_order_number=order.order_number,
         )
+        payload["whatsapp_update_url"] = update_msg["whatsapp_update_url"]
 
     return jsonify(
         {
-            "order": order.to_dict(),
+            "order": payload,
             "payable_now": payable_now,
             "payment": payment_payload,
         }
@@ -317,33 +335,41 @@ def verify_order_payment(order_number: str):
     if not order:
         return jsonify({"error": "Order not found."}), 404
 
+    # Idempotency guard: prevent double payment credit & double inventory deduction
+    if order.payment_status == "paid" and order.status != "pending_payment":
+        payload = order.to_dict()
+        payload["whatsapp_update_url"] = build_customer_status_update(order)["whatsapp_update_url"]
+        return jsonify({"order": payload, "verified": True, "already_verified": True})
+
     data = request.get_json(silent=True) or {}
     rzp_order_id = data.get("razorpay_order_id") or order.razorpay_order_id or ""
     rzp_payment_id = data.get("razorpay_payment_id") or ""
     signature = data.get("razorpay_signature") or ""
-    paid_amount = float(data.get("paid_amount") or (order.total_amount - order.balance_due))
 
     if not verify_payment_signature(rzp_order_id, rzp_payment_id, signature):
         return jsonify({"error": "Payment signature verification failed."}), 400
 
+    # Server-authoritative installment amount (never trust arbitrary client tampering)
+    expected_now = round(max(0.0, order.total_amount - order.balance_due - order.amount_paid), 2)
+    if expected_now <= 0:
+        expected_now = round(max(0.0, order.balance_due), 2)
+
+    paid_amount = expected_now
     order.razorpay_payment_id = rzp_payment_id
     order.amount_paid = round(min(order.total_amount, order.amount_paid + paid_amount), 2)
     order.balance_due = round(max(0.0, order.total_amount - order.amount_paid), 2)
     order.payment_status = "paid" if order.balance_due <= 0.5 else "partial"
     order.status = "preorder_waiting" if order.is_preorder else "confirmed"
 
-    # Deduct inventory now that payment succeeded
-    for oi in order.items:
-        if oi.variant_id and not oi.is_preorder:
-            variant = ProductVariant.query.get(oi.variant_id)
-            if variant:
-                variant.stock_qty = max(0, variant.stock_qty - oi.quantity)
+    # Idempotently deduct inventory with StockMovement ledger entries
+    deduct_order_inventory(order, reason="order_placed", actor_email=order.guest_email)
 
-    _append_history(
+    append_order_history(
         order,
         order.status,
         f"Payment of ₹{int(round(paid_amount)):,} received ({rzp_payment_id})."
         + (f" Balance due: ₹{int(round(order.balance_due)):,}." if order.balance_due > 0 else ""),
+        actor="payment_gateway",
     )
 
     db.session.add(
@@ -357,21 +383,29 @@ def verify_order_payment(order_number: str):
     )
     db.session.commit()
 
+    update_msg = build_customer_status_update(
+        order,
+        status=order.status,
+        custom_note=f"Payment of ₹{int(round(paid_amount)):,} confirmed ({rzp_payment_id}).",
+    )
     send_notification(
         "email",
         order.guest_email or "",
-        f"Payment Received — Order {order.order_number}",
-        f"Namaste {order.customer_name},\n\nWe received ₹{int(round(paid_amount)):,} for order {order.order_number}.\nStatus: {order.status}\nBalance due: ₹{int(round(order.balance_due)):,}\nEstimated delivery: {order.estimated_delivery_text}",
+        update_msg["subject"],
+        update_msg["email_body"],
         related_order_number=order.order_number,
     )
 
-    return jsonify({"order": order.to_dict(), "verified": True})
+    payload = order.to_dict()
+    payload["whatsapp_update_url"] = update_msg["whatsapp_update_url"]
+    return jsonify({"order": payload, "verified": True})
 
 
 @orders_bp.get("/orders/track")
+@optional_auth
 def track_order():
     order_number = (request.args.get("order_number") or "").strip().upper()
-    contact = (request.args.get("contact") or "").strip().lower()
+    contact = (request.args.get("contact") or "").strip()
     if not order_number:
         return jsonify({"error": "Please enter your order number."}), 400
 
@@ -379,15 +413,14 @@ def track_order():
     if not order:
         return jsonify({"error": "No order found with that order number."}), 404
 
+    verified = _is_order_owner_or_admin(order)
     if contact:
-        email_match = (order.guest_email or "").lower() == contact
-        phone_digits = "".join(c for c in (order.guest_phone or "") if c.isdigit())
-        contact_digits = "".join(c for c in contact if c.isdigit())
-        phone_match = bool(contact_digits and phone_digits.endswith(contact_digits[-10:]))
-        if not (email_match or phone_match):
+        if not _contact_matches_order(order, contact) and not verified:
             return jsonify({"error": "Email or phone does not match this order."}), 403
+        verified = True
 
-    return jsonify({"order": order.to_dict()})
+    # Protect PII: mask email, phone, and street address unless verified via contact/auth
+    return jsonify({"order": order.to_dict(masked=not verified)})
 
 
 @orders_bp.post("/orders/<order_number>/cancel")
@@ -400,11 +433,32 @@ def cancel_order(order_number: str):
         return jsonify({"error": f"Order cannot be cancelled in '{order.status}' status."}), 400
 
     data = request.get_json(silent=True) or {}
+    contact = (data.get("contact") or "").strip()
+    if not _is_order_owner_or_admin(order) and not _contact_matches_order(order, contact):
+        return jsonify({"error": "Please sign in or provide the matching email/phone to cancel this order."}), 403
+
     reason = (data.get("reason") or "Cancelled by customer").strip()
     order.status = "cancelled"
     order.refund_reason = reason
-    _append_history(order, "cancelled", f"Order cancelled: {reason}")
+    actor = g.current_user.email if g.current_user else (contact or "customer")
+
+    restored = restore_order_inventory(order, reason="order_cancelled", actor_email=actor)
+    note = f"Order cancelled: {reason}"
+    if restored:
+        note += f" ({sum(m.delta for m in restored)} unit(s) returned to inventory)."
+    append_order_history(order, "cancelled", note, actor=actor)
     db.session.commit()
+
+    if order.guest_email:
+        update_msg = build_customer_status_update(order, status="cancelled", custom_note=note)
+        send_notification(
+            "email",
+            order.guest_email,
+            update_msg["subject"],
+            update_msg["email_body"],
+            related_order_number=order.order_number,
+        )
+
     return jsonify({"order": order.to_dict()})
 
 
@@ -413,7 +467,7 @@ def log_whatsapp_lead():
     """Logs a WhatsApp ordering click so the admin team can view & convert it in one OMS."""
     data = request.get_json(silent=True) or {}
     product_id = data.get("product_id")
-    product = Product.query.get(product_id) if product_id else None
+    product = db.session.get(Product, product_id) if product_id else None
     msg = (data.get("message") or "").strip() or (
         f"WhatsApp enquiry for {product.name}" if product else "General WhatsApp enquiry"
     )

@@ -36,7 +36,21 @@ def _shiprocket_token():
     return None
 
 
+def _get_shipping_settings() -> tuple[float, float]:
+    """Reads customizable free shipping threshold & COD fee from CMS settings."""
+    try:
+        from app.services.content import get_site_content
+
+        cfg = get_site_content()
+        threshold = float(cfg.get("free_shipping_threshold", FREE_SHIPPING_THRESHOLD))
+        cod_fee = float(cfg.get("cod_fee", 49))
+        return max(0.0, threshold), max(0.0, cod_fee)
+    except Exception:
+        return FREE_SHIPPING_THRESHOLD, 49.0
+
+
 def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = False):
+    free_threshold, base_cod_fee = _get_shipping_settings()
     clean = re.sub(r"\D", "", str(pincode or ""))
     if len(clean) != 6 or clean.startswith("0"):
         return {
@@ -68,7 +82,7 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
                 if couriers:
                     best = sorted(couriers, key=lambda c: c.get("rate", 9999))[0]
                     raw_rate = float(best.get("rate", 99))
-                    shipping_charge = 0 if subtotal >= FREE_SHIPPING_THRESHOLD else round(raw_rate)
+                    shipping_charge = 0 if subtotal >= free_threshold else round(raw_rate)
                     return {
                         "serviceable": True,
                         "pincode": clean,
@@ -76,8 +90,8 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
                         "courier_name": best.get("courier_name", "Delhivery / Blue Dart"),
                         "cod_available": True,
                         "shipping_charge": shipping_charge,
-                        "cod_fee": 49 if cod else 0,
-                        "free_shipping_threshold": FREE_SHIPPING_THRESHOLD,
+                        "cod_fee": base_cod_fee if cod else 0,
+                        "free_shipping_threshold": free_threshold,
                         "eta_min_days": 10,
                         "eta_max_days": 15,
                         "estimated_delivery": "10–15 business days",
@@ -90,7 +104,7 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
     zone_name, base_fee, eta_min, eta_max = ZONE_MAP.get(
         clean[0], ("India Standard Zone", 99, 10, 15)
     )
-    shipping_charge = 0 if subtotal >= FREE_SHIPPING_THRESHOLD else base_fee
+    shipping_charge = 0 if subtotal >= free_threshold else base_fee
     # Note: we consistently display 10-15 days window per brand promise
     return {
         "serviceable": True,
@@ -99,8 +113,8 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
         "courier_name": "Shiprocket (Delhivery / Blue Dart / Xpressbees)",
         "cod_available": not clean.startswith("9"),
         "shipping_charge": shipping_charge,
-        "cod_fee": 49 if cod else 0,
-        "free_shipping_threshold": FREE_SHIPPING_THRESHOLD,
+        "cod_fee": base_cod_fee if cod else 0,
+        "free_shipping_threshold": free_threshold,
         "eta_min_days": 10,
         "eta_max_days": 15,
         "estimated_delivery": f"10–15 days ({zone_name.split('(')[0].strip()})",

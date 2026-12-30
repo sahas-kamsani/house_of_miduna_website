@@ -1,0 +1,77 @@
+name: CI — Lint, Test & Build
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  backend-lint-and-test:
+    name: Backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          REF="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-main}}"
+          git clone --depth 1 --branch "${REF}" "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install backend & dev dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Lint backend with ruff
+        working-directory: backend
+        run: ruff check app tests run.py
+
+      - name: Run backend test suite with pytest
+        working-directory: backend
+        run: pytest -v
+
+  frontend-lint-test-build:
+    name: Frontend (ESLint + tsc + Vitest + Next build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          REF="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-main}}"
+          git clone --depth 1 --branch "${REF}" "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend with ESLint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Typecheck with TypeScript
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Run frontend unit tests with Vitest
+        working-directory: frontend
+        run: npm run test
+
+      - name: Build production Next.js bundle
+        working-directory: frontend
+        run: npm run build

@@ -217,6 +217,7 @@ class ProductVariant(db.Model):
     sku = db.Column(db.String(100), nullable=False)
     price_override = db.Column(db.Float, nullable=True)
     stock_qty = db.Column(db.Integer, default=10, nullable=False)
+    low_stock_threshold = db.Column(db.Integer, default=3, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
     def to_dict(self, base_price=None):
@@ -230,6 +231,7 @@ class ProductVariant(db.Model):
             "price_override": self.price_override,
             "effective_price": self.price_override if self.price_override is not None else base_price,
             "stock_qty": self.stock_qty,
+            "low_stock_threshold": self.low_stock_threshold,
             "is_active": self.is_active,
         }
 
@@ -354,21 +356,45 @@ class Order(db.Model):
 
     notes = db.Column(db.Text, nullable=True)
     status_history_json = db.Column(db.JSON, default=list)
+    inventory_deducted = db.Column(db.Boolean, default=False, nullable=False)
+    inventory_restored = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
     updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     items = db.relationship("OrderItem", backref="order", lazy=True, cascade="all, delete-orphan")
 
-    def to_dict(self):
+    def to_dict(self, masked: bool = False):
+        def _mask_email(val: str | None) -> str | None:
+            if not val or "@" not in val:
+                return val
+            local, domain = val.split("@", 1)
+            return f"{local[:2]}***@{domain}"
+
+        def _mask_phone(val: str | None) -> str | None:
+            if not val:
+                return val
+            digits = "".join(c for c in val if c.isdigit())
+            return f"******{digits[-4:]}" if len(digits) >= 4 else "****"
+
+        addr = self.shipping_address_json or {}
+        if masked:
+            safe_addr = {
+                "city": addr.get("city", ""),
+                "state": addr.get("state", ""),
+                "pincode": addr.get("pincode", ""),
+            }
+        else:
+            safe_addr = addr
+
         return {
             "id": self.id,
             "order_number": self.order_number,
             "source": self.source,
             "user_id": self.user_id,
-            "guest_email": self.guest_email,
-            "guest_phone": self.guest_phone,
+            "guest_email": _mask_email(self.guest_email) if masked else self.guest_email,
+            "guest_phone": _mask_phone(self.guest_phone) if masked else self.guest_phone,
             "customer_name": self.customer_name,
-            "shipping_address": self.shipping_address_json,
+            "shipping_address": safe_addr,
             "status": self.status,
             "payment_method": self.payment_method,
             "payment_status": self.payment_status,
@@ -381,17 +407,20 @@ class Order(db.Model):
             "total_amount": round(self.total_amount, 2),
             "amount_paid": round(self.amount_paid, 2),
             "balance_due": round(self.balance_due, 2),
-            "razorpay_order_id": self.razorpay_order_id,
-            "razorpay_payment_id": self.razorpay_payment_id,
+            "razorpay_order_id": None if masked else self.razorpay_order_id,
+            "razorpay_payment_id": None if masked else self.razorpay_payment_id,
             "balance_payment_link": self.balance_payment_link,
             "refund_amount": round(self.refund_amount or 0, 2),
-            "refund_id": self.refund_id,
+            "refund_id": None if masked else self.refund_id,
             "refund_reason": self.refund_reason,
             "courier_name": self.courier_name,
             "awb_number": self.awb_number,
             "tracking_url": self.tracking_url,
             "estimated_delivery_text": self.estimated_delivery_text,
-            "notes": self.notes,
+            "notes": None if masked else self.notes,
+            "inventory_deducted": self.inventory_deducted,
+            "inventory_restored": self.inventory_restored,
+            "masked": masked,
             "status_history": self.status_history_json or [],
             "items": [i.to_dict() for i in self.items],
             "created_at": self.created_at.isoformat() if self.created_at else None,
@@ -630,3 +659,55 @@ class SiteSetting(db.Model):
     key = db.Column(db.String(100), unique=True, nullable=False, index=True)
     value_json = db.Column(db.JSON, nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class OrderSequence(db.Model):
+    """Atomic per-year sequential order ID counter (e.g. HOM-2026-001007)."""
+    __tablename__ = "order_sequences"
+
+    id = db.Column(db.Integer, primary_key=True)
+    year = db.Column(db.Integer, unique=True, nullable=False, index=True)
+    last_number = db.Column(db.Integer, nullable=False, default=1000)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class StockMovement(db.Model):
+    """Immutable inventory audit ledger tracking every stock change across orders & admin actions."""
+    __tablename__ = "stock_movements"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=True, index=True)
+    variant_id = db.Column(db.Integer, db.ForeignKey("product_variants.id"), nullable=True, index=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=True, index=True)
+    order_number = db.Column(db.String(40), nullable=True, index=True)
+    sku = db.Column(db.String(100), nullable=True)
+    delta = db.Column(db.Integer, nullable=False)
+    qty_before = db.Column(db.Integer, nullable=False)
+    qty_after = db.Column(db.Integer, nullable=False)
+    reason = db.Column(db.String(40), nullable=False, index=True)
+    note = db.Column(db.String(255), nullable=True)
+    actor_email = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, index=True)
+
+    product = db.relationship("Product", lazy=True)
+    variant = db.relationship("ProductVariant", lazy=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "product_id": self.product_id,
+            "product_name": self.product.name if self.product else None,
+            "variant_id": self.variant_id,
+            "size": self.variant.size if self.variant else None,
+            "color": self.variant.color if self.variant else None,
+            "order_id": self.order_id,
+            "order_number": self.order_number,
+            "sku": self.sku or (self.variant.sku if self.variant else None),
+            "delta": self.delta,
+            "qty_before": self.qty_before,
+            "qty_after": self.qty_after,
+            "reason": self.reason,
+            "note": self.note,
+            "actor_email": self.actor_email,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

@@ -188,6 +188,16 @@ export default function CheckoutPage() {
             >
               Track Order
             </Link>
+            {confirmedOrder.whatsapp_update_url && (
+              <a
+                href={confirmedOrder.whatsapp_update_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-11 px-7 rounded-full bg-[#247a5a] text-white text-[10px] uppercase tracking-[1.5px] flex items-center"
+              >
+                Get WhatsApp Updates
+              </a>
+            )}
             <Link
               href="/shop"
               className="h-11 px-7 rounded-full border border-[#cfc5b9] text-[#45151d] text-[10px] uppercase tracking-[1.5px] flex items-center"

@@ -40,14 +40,19 @@ function TrackOrderContent() {
 
   const handleCancel = async () => {
     if (!order) return;
+    let verifyContact = contact.trim();
+    if (!verifyContact) {
+      verifyContact = prompt("Enter the email or phone number used on this order to confirm cancellation:") || "";
+      if (!verifyContact.trim()) return;
+    }
     if (!confirm("Are you sure you want to cancel this order?")) return;
     try {
       const res = await apiFetch<{ order: Order }>(`/orders/${order.order_number}/cancel`, {
         method: "POST",
-        body: JSON.stringify({ reason: "Cancelled by customer via Track Order" }),
+        body: JSON.stringify({ reason: "Cancelled by customer via Track Order", contact: verifyContact.trim() }),
       });
       setOrder(res.order);
-      toast("Order cancelled.");
+      toast("Order cancelled & inventory updated.");
     } catch (err: any) {
       toast(err.message, "error");
     }
@@ -139,6 +144,11 @@ function TrackOrderContent() {
               <p><strong>Delivery ETA:</strong> {order.estimated_delivery_text}</p>
               {order.courier_name && <p><strong>Courier:</strong> {order.courier_name}</p>}
               {order.awb_number && <p><strong>AWB:</strong> {order.awb_number}</p>}
+              {order.masked && (
+                <p className="text-[10px] text-[#756e67]">
+                  Enter your matching email/phone above to view full shipping address &amp; contact details.
+                </p>
+              )}
               {order.tracking_url && (
                 <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" className="text-[#79152a] underline">
                   Open Courier Tracking ↗

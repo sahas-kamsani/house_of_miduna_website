@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BarChart3,
+  Boxes,
   Database,
   Download,
   FileText,
@@ -14,8 +15,11 @@ import {
   Lock,
   MessageCircle,
   Package,
+  Pencil,
   Plus,
+  Printer,
   RefreshCw,
+  Send,
   ShieldCheck,
   ShoppingCart,
   Tag,
@@ -38,11 +42,23 @@ import {
 import { apiFetch, getToken } from "@/lib/api";
 import { useApp } from "@/lib/context";
 import { formatDate, formatINR, statusBadgeClass, statusLabel } from "@/lib/format";
-import type { Category, Coupon, Order, PolicyPage, Product, Review } from "@/lib/types";
+import type {
+  Category,
+  Coupon,
+  InventoryItem,
+  InventorySummary,
+  NotificationEntry,
+  Order,
+  PolicyPage,
+  Product,
+  Review,
+  StockMovement,
+} from "@/lib/types";
 
 type AdminTab =
   | "overview"
   | "orders"
+  | "inventory"
   | "products"
   | "categories"
   | "customers"
@@ -90,13 +106,28 @@ export default function AdminDashboardPage() {
   const [securityStatus, setSecurityStatus] = useState<any>(null);
   const [pwForm, setPwForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
 
+  // Inventory & Order Notification state
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
+  const [inventorySummary, setInventorySummary] = useState<InventorySummary | null>(null);
+  const [inventoryFilter, setInventoryFilter] = useState<"all" | "low_stock" | "out_of_stock" | "in_stock" | "preorder">("all");
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
+  const [notifyOrder, setNotifyOrder] = useState<Order | null>(null);
+  const [notifyLogs, setNotifyLogs] = useState<NotificationEntry[]>([]);
+  const [notifyMessage, setNotifyMessage] = useState("");
+  const [notifyChannel, setNotifyChannel] = useState<"both" | "email" | "whatsapp">("both");
+  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+
   // Forms / modals
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [waModalOpen, setWaModalOpen] = useState(false);
   const [waForm, setWaForm] = useState({
     customer_name: "",
     phone: "",
+    email: "",
     product_id: "",
+    variant_id: "",
     size: "M",
     color: "Wine",
     quantity: 1,
@@ -116,7 +147,7 @@ export default function AdminDashboardPage() {
     if (!user || user.role !== "admin") return;
     setLoading(true);
     try {
-      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig, cmsData, assetsRes, secRes] = await Promise.all([
+      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig, cmsData, assetsRes, secRes, invRes, mvRes] = await Promise.all([
         apiFetch("/admin/overview"),
         apiFetch<{ orders: Order[] }>("/admin/orders"),
         apiFetch<{ products: Product[] }>("/admin/products"),
@@ -130,6 +161,8 @@ export default function AdminDashboardPage() {
         apiFetch<{ content: Record<string, any> }>("/admin/content"),
         apiFetch<{ assets: any[] }>("/uploads/list"),
         apiFetch("/admin/security/status"),
+        apiFetch<{ items: InventoryItem[]; summary: InventorySummary }>("/admin/inventory"),
+        apiFetch<{ movements: StockMovement[] }>("/admin/inventory/movements?limit=40"),
       ]);
       setOverview(ov);
       setOrders(ord.orders || []);
@@ -145,6 +178,9 @@ export default function AdminDashboardPage() {
       setContentForm(cmsData.content);
       setMediaAssets(assetsRes.assets || []);
       setSecurityStatus(secRes);
+      setInventoryItems(invRes.items || []);
+      setInventorySummary(invRes.summary || null);
+      setStockMovements(mvRes.movements || []);
     } catch (err: any) {
       toast(err.message || "Failed to load admin data.", "error");
     } finally {
@@ -225,17 +261,70 @@ export default function AdminDashboardPage() {
   const createWaOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch("/admin/orders/whatsapp", {
+      const res = await apiFetch<{ order: Order }>("/admin/orders/whatsapp", {
         method: "POST",
         body: JSON.stringify({
           ...waForm,
           product_id: waForm.product_id ? Number(waForm.product_id) : undefined,
+          variant_id: waForm.variant_id ? Number(waForm.variant_id) : undefined,
+          quantity: Number(waForm.quantity) || 1,
           unit_price: waForm.unit_price ? Number(waForm.unit_price) : undefined,
           amount_paid: waForm.amount_paid ? Number(waForm.amount_paid) : 0,
         }),
       });
       setWaModalOpen(false);
-      toast("WhatsApp order added to Unified OMS!");
+      toast(`WhatsApp Order ${res.order.order_number} created & stock updated!`);
+      if (res.order.whatsapp_update_url && confirm(`Order ${res.order.order_number} created! Open WhatsApp to send confirmation to ${res.order.customer_name}?`)) {
+        window.open(res.order.whatsapp_update_url, "_blank", "noopener,noreferrer");
+      }
+      loadAll();
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const adjustInventory = async (variantId: number, payload: { delta?: number; set_qty?: number; reason?: string; note?: string }) => {
+    try {
+      await apiFetch("/admin/inventory/adjust", {
+        method: "POST",
+        body: JSON.stringify({ variant_id: variantId, ...payload }),
+      });
+      toast("Inventory updated & logged!");
+      loadAll();
+    } catch (err: any) {
+      toast(err.message, "error");
+    }
+  };
+
+  const openNotifyModal = async (order: Order) => {
+    setNotifyOrder(order);
+    setNotifyMessage("");
+    setNotifyChannel("both");
+    try {
+      const res = await apiFetch<{ notifications: NotificationEntry[] }>(`/admin/orders/${order.id}/notifications`);
+      setNotifyLogs(res.notifications || []);
+    } catch {
+      setNotifyLogs([]);
+    }
+  };
+
+  const sendOrderUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!notifyOrder) return;
+    try {
+      const res = await apiFetch<{ email_status: string; whatsapp_update_url: string; order: Order }>(
+        `/admin/orders/${notifyOrder.id}/notify`,
+        {
+          method: "POST",
+          body: JSON.stringify({ channel: notifyChannel, message: notifyMessage }),
+        }
+      );
+      toast(`Update sent (Email: ${res.email_status})`);
+      if (notifyChannel !== "email" && res.whatsapp_update_url) {
+        window.open(res.whatsapp_update_url, "_blank", "noopener,noreferrer");
+      }
+      setNotifyMessage("");
+      openNotifyModal(res.order);
       loadAll();
     } catch (err: any) {
       toast(err.message, "error");
@@ -244,16 +333,23 @@ export default function AdminDashboardPage() {
 
   const updateOrderStatus = async (order: Order, nextStatus: string, awb?: string, courier?: string) => {
     try {
-      await apiFetch(`/admin/orders/${order.id}`, {
+      const restock = nextStatus === "cancelled" ? confirm(`Return items from ${order.order_number} back to inventory stock?`) : false;
+      const res = await apiFetch<{ order: Order }>(`/admin/orders/${order.id}`, {
         method: "PUT",
         body: JSON.stringify({
           status: nextStatus,
+          restock,
           awb_number: awb ?? order.awb_number,
           courier_name: courier ?? order.courier_name,
           tracking_url: awb ? `https://shiprocket.co/tracking/${awb}` : order.tracking_url,
         }),
       });
-      toast(`Order ${order.order_number} updated to ${statusLabel(nextStatus)}`);
+      toast(`Order ${order.order_number} updated to ${statusLabel(nextStatus)} — customer notified!`);
+      if (res.order.whatsapp_update_url && nextStatus === "dispatched") {
+        if (confirm("Email update sent! Open WhatsApp to also share tracking link?")) {
+          window.open(res.order.whatsapp_update_url, "_blank", "noopener,noreferrer");
+        }
+      }
       loadAll();
     } catch (err: any) {
       toast(err.message, "error");
@@ -276,12 +372,14 @@ export default function AdminDashboardPage() {
   const refundOrder = async (order: Order) => {
     const amt = prompt(`Refund amount for ${order.order_number} (Paid: ₹${order.amount_paid}):`, String(order.amount_paid));
     if (!amt) return;
+    const reason = prompt("Refund reason:", "Admin initiated refund") || "Admin initiated refund";
+    const restock = confirm("Restock returned item(s) back to inventory?");
     try {
       await apiFetch(`/admin/orders/${order.id}/refund`, {
         method: "POST",
-        body: JSON.stringify({ amount: Number(amt), reason: "Admin initiated refund" }),
+        body: JSON.stringify({ amount: Number(amt), reason, restock }),
       });
-      toast("Refund initiated!");
+      toast("Refund initiated & customer notified!");
       loadAll();
     } catch (err: any) {
       toast(err.message, "error");
@@ -374,6 +472,11 @@ export default function AdminDashboardPage() {
         {([
           { id: "overview", label: "Analytics & Overview", icon: BarChart3 },
           { id: "orders", label: `Orders (${orders.length})`, icon: ShoppingCart },
+          {
+            id: "inventory",
+            label: `Inventory${inventorySummary && (inventorySummary.low_stock_skus + inventorySummary.out_of_stock_skus) > 0 ? ` (${inventorySummary.low_stock_skus + inventorySummary.out_of_stock_skus}!)` : ""}`,
+            icon: Boxes,
+          },
           { id: "products", label: `Products (${products.length})`, icon: Package },
           { id: "categories", label: `Categories (${categories.length})`, icon: Layers },
           { id: "customers", label: `Customers (${customers.length})`, icon: Users },
@@ -607,6 +710,28 @@ export default function AdminDashboardPage() {
                       {o.awb_number && <p className="text-[10px] text-[#756e67] mt-1">AWB: {o.awb_number}</p>}
                     </td>
                     <td className="p-3.5 space-y-1.5">
+                      <button
+                        onClick={() => openNotifyModal(o)}
+                        className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#45151d]/40 bg-[#fbfaf7] text-[#45151d] text-[10px] hover:bg-[#f6f3ec]"
+                      >
+                        <Send size={10} /> Notify Customer
+                      </button>
+                      <button
+                        onClick={() => setInvoiceOrder(o)}
+                        className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#ddd5ca] text-[#514943] text-[10px] hover:border-[#45151d]"
+                      >
+                        <Printer size={10} /> Packing Slip
+                      </button>
+                      {o.whatsapp_update_url && (
+                        <a
+                          href={o.whatsapp_update_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 text-[10px] hover:bg-emerald-100"
+                        >
+                          <MessageCircle size={10} /> WA Update
+                        </a>
+                      )}
                       {o.balance_due > 0 && (
                         <button
                           onClick={() => generateBalanceLink(o)}
@@ -628,6 +753,196 @@ export default function AdminDashboardPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB: INVENTORY MANAGEMENT & LEDGER ==================== */}
+      {tab === "inventory" && (
+        <div className="space-y-6">
+          {inventorySummary && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              {[
+                { label: "Total SKUs", val: inventorySummary.total_skus, sub: `${inventorySummary.preorder_skus} pre-order SKUs` },
+                { label: "Units in Stock", val: inventorySummary.total_units, sub: "Across all active sizes" },
+                { label: "Inventory Value", val: formatINR(inventorySummary.inventory_value), sub: "At selling price" },
+                { label: "Low Stock Alerts", val: inventorySummary.low_stock_skus, sub: `≤ ${inventorySummary.default_threshold} units left`, warn: inventorySummary.low_stock_skus > 0 },
+                { label: "Out of Stock", val: inventorySummary.out_of_stock_skus, sub: "Needs immediate restock", warn: inventorySummary.out_of_stock_skus > 0 },
+              ].map((card) => (
+                <div key={card.label} className={`rounded-2xl p-4 border ${card.warn ? "bg-amber-50 border-amber-300" : "bg-white border-[#e8e2d8]"}`}>
+                  <p className="text-[10px] uppercase tracking-wider text-[#756e67]">{card.label}</p>
+                  <p className="font-serif-display text-3xl text-[#2c2724] mt-1">{card.val}</p>
+                  <p className="text-[11px] text-[#756e67] mt-0.5">{card.sub}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {([
+                { id: "all", label: "All SKUs" },
+                { id: "low_stock", label: "Low Stock" },
+                { id: "out_of_stock", label: "Out of Stock" },
+                { id: "in_stock", label: "In Stock" },
+                { id: "preorder", label: "Pre-Orders" },
+              ] as const).map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setInventoryFilter(f.id)}
+                  className={`px-3.5 h-9 rounded-full text-[10px] uppercase tracking-wider border ${
+                    inventoryFilter === f.id ? "bg-[#45151d] text-white border-[#45151d]" : "bg-white border-[#ddd5ca]"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={inventorySearch}
+                onChange={(e) => setInventorySearch(e.target.value)}
+                placeholder="Search SKU, product, size..."
+                className="h-9 px-3.5 rounded-full border border-[#ddd5ca] bg-white text-xs w-52"
+              />
+              <button
+                onClick={() => downloadAuthenticated("/admin/export/inventory.csv", "house-of-midhuna-inventory.csv")}
+                className="h-9 px-4 rounded-full border border-[#ddd5ca] bg-white text-[11px] flex items-center gap-1.5 hover:border-[#45151d]"
+              >
+                <Download size={13} /> Inventory CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#e8e2d8] rounded-2xl overflow-x-auto">
+            <table className="w-full text-xs text-left min-w-[860px]">
+              <thead className="bg-[#f6f3ec] text-[10px] uppercase tracking-wider text-[#756e67]">
+                <tr>
+                  <th className="p-3.5">Product / SKU</th>
+                  <th className="p-3.5">Variant</th>
+                  <th className="p-3.5">Status</th>
+                  <th className="p-3.5">Unit Price</th>
+                  <th className="p-3.5">Stock Qty</th>
+                  <th className="p-3.5">Quick Adjust</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f0ece5]">
+                {inventoryItems
+                  .filter((item) => {
+                    if (inventoryFilter !== "all" && item.status !== inventoryFilter) return false;
+                    const q = inventorySearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return `${item.product_name} ${item.sku} ${item.size} ${item.color} ${item.category_name}`.toLowerCase().includes(q);
+                  })
+                  .map((item) => (
+                    <tr key={item.variant_id}>
+                      <td className="p-3.5 flex items-center gap-2.5">
+                        <img src={item.primary_image} alt="" className="w-10 h-12 rounded-lg object-cover bg-[#eee7dc]" />
+                        <div>
+                          <p className="font-medium text-[#2c2724]">{item.product_name}</p>
+                          <p className="text-[10px] font-mono text-[#756e67]">{item.sku}</p>
+                        </div>
+                      </td>
+                      <td className="p-3.5">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-3 h-3 rounded-full border border-black/10" style={{ background: item.color_hex }} />
+                          {item.color} · <strong>{item.size}</strong>
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full border text-[10px] font-medium ${
+                            item.status === "out_of_stock"
+                              ? "bg-rose-50 text-rose-800 border-rose-200"
+                              : item.status === "low_stock"
+                                ? "bg-amber-50 text-amber-800 border-amber-200"
+                                : item.status === "preorder"
+                                  ? "bg-indigo-50 text-indigo-800 border-indigo-200"
+                                  : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          }`}
+                        >
+                          {statusLabel(item.status)}
+                        </span>
+                      </td>
+                      <td className="p-3.5">{formatINR(item.unit_price)}</td>
+                      <td className="p-3.5">
+                        <strong className="text-sm">{item.stock_qty}</strong>
+                        <span className="text-[10px] text-[#9a8f84] ml-1">(min {item.low_stock_threshold})</span>
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => adjustInventory(item.variant_id, { delta: -1, reason: "manual_adjust", note: "Quick -1 adjustment" })}
+                            disabled={item.stock_qty <= 0}
+                            className="w-7 h-7 rounded-full border border-[#ddd5ca] text-sm hover:border-[#45151d] disabled:opacity-40"
+                          >
+                            −
+                          </button>
+                          <button
+                            onClick={() => adjustInventory(item.variant_id, { delta: 5, reason: "restock", note: "Quick +5 restock" })}
+                            className="px-2.5 h-7 rounded-full border border-emerald-300 bg-emerald-50 text-emerald-800 text-[10px] hover:bg-emerald-100"
+                          >
+                            +5
+                          </button>
+                          <button
+                            onClick={() => {
+                              const next = prompt(`Set exact stock qty for ${item.sku}:`, String(item.stock_qty));
+                              if (next === null) return;
+                              const note = prompt("Reason / Note:", "Physical stock count") || "Physical stock count";
+                              adjustInventory(item.variant_id, { set_qty: Math.max(0, Number(next)), reason: "restock", note });
+                            }}
+                            className="px-2.5 h-7 rounded-full border border-[#ddd5ca] text-[10px] hover:border-[#45151d]"
+                          >
+                            Set
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="bg-white border border-[#e8e2d8] rounded-2xl p-5 space-y-3">
+            <h3 className="font-serif-display text-2xl text-[#2c2724]">Stock Movement Audit Ledger</h3>
+            {stockMovements.length === 0 ? (
+              <p className="text-xs text-[#756e67]">No stock movements logged yet. Adjust stock or place an order to see audit entries here.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-[11px] text-left">
+                  <thead className="bg-[#f6f3ec] text-[9px] uppercase tracking-wider text-[#756e67]">
+                    <tr>
+                      <th className="p-2.5">When</th>
+                      <th className="p-2.5">SKU / Item</th>
+                      <th className="p-2.5">Change</th>
+                      <th className="p-2.5">Before → After</th>
+                      <th className="p-2.5">Reason / Note</th>
+                      <th className="p-2.5">Actor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f0ece5]">
+                    {stockMovements.map((mv) => (
+                      <tr key={mv.id}>
+                        <td className="p-2.5 text-[#756e67] whitespace-nowrap">{formatDate(mv.created_at)}</td>
+                        <td className="p-2.5">
+                          <span className="font-mono font-medium">{mv.sku}</span>
+                          {mv.order_number && <span className="ml-1 text-[10px] text-[#79152a]">({mv.order_number})</span>}
+                        </td>
+                        <td className={`p-2.5 font-semibold ${mv.delta >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                          {mv.delta >= 0 ? `+${mv.delta}` : mv.delta}
+                        </td>
+                        <td className="p-2.5">{mv.qty_before} → {mv.qty_after}</td>
+                        <td className="p-2.5">
+                          <span className="capitalize">{statusLabel(mv.reason)}</span>
+                          {mv.note && <span className="text-[#756e67]"> · {mv.note}</span>}
+                        </td>
+                        <td className="p-2.5 text-[#756e67]">{mv.actor_email || "system"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -733,20 +1048,30 @@ export default function AdminDashboardPage() {
                   </p>
                   {c.description && <p className="text-xs text-[#756e67]">{c.description}</p>}
                 </div>
-                <button
-                  onClick={async () => {
-                    try {
-                      await apiFetch(`/admin/categories/${c.id}`, { method: "DELETE" });
-                      toast("Category deleted.");
-                      loadAll();
-                    } catch (err: any) {
-                      toast(err.message, "error");
-                    }
-                  }}
-                  className="text-[#9a8f84] hover:text-rose-700"
-                >
-                  <Trash2 size={15} />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setEditingCategory({ ...c })}
+                    className="text-[#514943] hover:text-[#45151d]"
+                    title="Edit category"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    onClick={async () => {
+                      try {
+                        await apiFetch(`/admin/categories/${c.id}`, { method: "DELETE" });
+                        toast("Category deleted.");
+                        loadAll();
+                      } catch (err: any) {
+                        toast(err.message, "error");
+                      }
+                    }}
+                    className="text-[#9a8f84] hover:text-rose-700"
+                    title="Delete category"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1038,6 +1363,18 @@ export default function AdminDashboardPage() {
               ["cta_title", "Bottom Banner Heading"],
               ["whatsapp_number", "WhatsApp Number (91...)"],
               ["support_email", "Support Email"],
+              ["order_prefix", "Order ID Prefix (e.g. HOM)"],
+              ["free_shipping_threshold", "Free Shipping Threshold (₹)"],
+              ["cod_fee", "Cash on Delivery Fee (₹)"],
+              ["low_stock_threshold", "Default Low-Stock Alert Qty"],
+              ["gst_percent", "GST % (for Invoice display)"],
+              ["dispatch_city", "Dispatch City"],
+              ["business_hours", "Support Hours"],
+              ["store_address", "Store / Packing Slip Address"],
+              ["instagram_handle", "Instagram Handle (without @)"],
+              ["youtube_url", "YouTube Channel URL"],
+              ["seo_title", "Default SEO Title"],
+              ["seo_description", "Default SEO Meta Description"],
             ].map(([key, label]) => (
               <label key={key} className="block text-[10px] uppercase tracking-wider text-[#756e67]">
                 {label}
@@ -1617,38 +1954,245 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ==================== MODAL: LOG WHATSAPP ORDER ==================== */}
-      {waModalOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/50">
-          <form onSubmit={createWaOrder} className="bg-[#fbfaf7] rounded-2xl max-w-lg w-full p-6 border border-[#e8e2d8] shadow-2xl space-y-3">
-            <h2 className="font-serif-display text-3xl text-[#247a5a]">Log WhatsApp Order</h2>
-            <p className="text-xs text-[#756e67]">Managed alongside website orders inside the same OMS.</p>
+      {/* ==================== MODAL: LOG WHATSAPP ORDER (VARIANT-AWARE) ==================== */}
+      {waModalOpen && (() => {
+        const selectedProd = products.find((p) => String(p.id) === waForm.product_id);
+        const prodVariants = selectedProd?.variants || [];
+        return (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/50">
+            <form onSubmit={createWaOrder} className="bg-[#fbfaf7] rounded-2xl max-w-lg w-full p-6 border border-[#e8e2d8] shadow-2xl space-y-3">
+              <h2 className="font-serif-display text-3xl text-[#247a5a]">Log WhatsApp Order</h2>
+              <p className="text-xs text-[#756e67]">Generates a sequential Order ID, deducts inventory SKU stock &amp; prepares a WhatsApp confirmation link.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <input required placeholder="Customer Name" value={waForm.customer_name} onChange={(e) => setWaForm({ ...waForm, customer_name: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+                <input required placeholder="WhatsApp Phone" value={waForm.phone} onChange={(e) => setWaForm({ ...waForm, phone: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              </div>
+              <input type="email" placeholder="Customer Email (optional, sends confirmation)" value={waForm.email} onChange={(e) => setWaForm({ ...waForm, email: e.target.value })} className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <select
+                value={waForm.product_id}
+                onChange={(e) => {
+                  const prod = products.find((p) => String(p.id) === e.target.value);
+                  const firstVar = prod?.variants?.[0];
+                  setWaForm({
+                    ...waForm,
+                    product_id: e.target.value,
+                    variant_id: firstVar ? String(firstVar.id) : "",
+                    size: firstVar?.size || "M",
+                    color: firstVar?.color || "Default",
+                    unit_price: prod ? String(prod.base_price) : "",
+                    is_preorder: !!prod?.is_preorder,
+                  });
+                }}
+                className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm"
+              >
+                <option value="">Select Product...</option>
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatINR(p.base_price)})</option>)}
+              </select>
+              {prodVariants.length > 0 && (
+                <select
+                  value={waForm.variant_id}
+                  onChange={(e) => {
+                    const v = prodVariants.find((vr) => String(vr.id) === e.target.value);
+                    setWaForm({
+                      ...waForm,
+                      variant_id: e.target.value,
+                      size: v?.size || waForm.size,
+                      color: v?.color || waForm.color,
+                      unit_price: v ? String(v.effective_price) : waForm.unit_price,
+                    });
+                  }}
+                  className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm"
+                >
+                  {prodVariants.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.color} · {v.size} ({v.sku}) — Stock: {v.stock_qty}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="grid grid-cols-3 gap-2">
+                <input type="number" min={1} placeholder="Qty" value={waForm.quantity} onChange={(e) => setWaForm({ ...waForm, quantity: Number(e.target.value) || 1 })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+                <input type="number" placeholder="Price ₹" value={waForm.unit_price} onChange={(e) => setWaForm({ ...waForm, unit_price: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+                <input type="number" placeholder="Paid ₹" value={waForm.amount_paid} onChange={(e) => setWaForm({ ...waForm, amount_paid: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              </div>
+              <textarea rows={2} placeholder="Order notes / address" value={waForm.notes} onChange={(e) => setWaForm({ ...waForm, notes: e.target.value })} className="w-full p-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setWaModalOpen(false)} className="px-5 h-10 rounded-full border border-[#ddd5ca] text-xs">Cancel</button>
+                <button type="submit" className="px-7 h-10 rounded-full bg-[#247a5a] text-white text-xs uppercase tracking-wider">Create WA Order</button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
+
+      {/* ==================== MODAL: NOTIFY CUSTOMER ==================== */}
+      {notifyOrder && (
+        <div className="fixed inset-0 z-[115] flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-[#fbfaf7] rounded-2xl max-w-lg w-full p-6 border border-[#e8e2d8] shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="font-serif-display text-3xl text-[#2c2724]">Send Order Update</h2>
+                <p className="text-xs text-[#756e67]">{notifyOrder.order_number} · {notifyOrder.customer_name}</p>
+              </div>
+              <button onClick={() => setNotifyOrder(null)} className="text-xl text-[#756e67]">×</button>
+            </div>
+            <form onSubmit={sendOrderUpdate} className="space-y-3">
+              <div className="flex gap-2">
+                {(["both", "email", "whatsapp"] as const).map((ch) => (
+                  <button
+                    type="button"
+                    key={ch}
+                    onClick={() => setNotifyChannel(ch)}
+                    className={`px-3.5 h-8 rounded-full text-[10px] uppercase tracking-wider border ${
+                      notifyChannel === ch ? "bg-[#45151d] text-white border-[#45151d]" : "bg-white border-[#ddd5ca]"
+                    }`}
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={3}
+                value={notifyMessage}
+                onChange={(e) => setNotifyMessage(e.target.value)}
+                placeholder="Optional custom note (e.g. Blouse stitching completed, dispatching tomorrow via Blue Dart)..."
+                className="w-full p-3 rounded-lg bg-white border border-[#ddd5ca] text-sm"
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setNotifyOrder(null)} className="px-4 h-9 rounded-full border border-[#ddd5ca] text-xs">Close</button>
+                <button type="submit" className="px-6 h-9 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <Send size={12} /> Send Update
+                </button>
+              </div>
+            </form>
+            <div className="border-t border-[#e8e2d8] pt-3 space-y-2">
+              <h3 className="text-[10px] uppercase tracking-wider text-[#756e67]">Notification History ({notifyLogs.length})</h3>
+              {notifyLogs.length === 0 ? (
+                <p className="text-xs text-[#9a8f84]">No updates logged for this order yet.</p>
+              ) : (
+                notifyLogs.map((log) => (
+                  <div key={log.id} className="bg-white border border-[#e8e2d8] rounded-xl p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold uppercase text-[10px] text-[#79152a]">{log.channel} · {log.status}</span>
+                      <span className="text-[10px] text-[#9a8f84]">{formatDate(log.created_at)}</span>
+                    </div>
+                    <p className="text-[#5e574f] whitespace-pre-line">{log.body}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: EDIT CATEGORY ==================== */}
+      {editingCategory && (
+        <div className="fixed inset-0 z-[115] flex items-center justify-center p-4 bg-black/50">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiFetch(`/admin/categories/${editingCategory.id}`, {
+                  method: "PUT",
+                  body: JSON.stringify(editingCategory),
+                });
+                toast("Category updated!");
+                setEditingCategory(null);
+                loadAll();
+              } catch (err: any) {
+                toast(err.message, "error");
+              }
+            }}
+            className="bg-[#fbfaf7] rounded-2xl max-w-md w-full p-6 border border-[#e8e2d8] shadow-2xl space-y-3"
+          >
+            <h2 className="font-serif-display text-3xl">Edit Category</h2>
+            <input required value={editingCategory.name} onChange={(e) => setEditingCategory({ ...editingCategory, name: e.target.value })} placeholder="Name" className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            <textarea rows={2} value={editingCategory.description || ""} onChange={(e) => setEditingCategory({ ...editingCategory, description: e.target.value })} placeholder="Description" className="w-full p-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
             <div className="grid grid-cols-2 gap-3">
-              <input required placeholder="Customer Name" value={waForm.customer_name} onChange={(e) => setWaForm({ ...waForm, customer_name: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
-              <input required placeholder="WhatsApp Phone" value={waForm.phone} onChange={(e) => setWaForm({ ...waForm, phone: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+              <input value={editingCategory.image_url || ""} onChange={(e) => setEditingCategory({ ...editingCategory, image_url: e.target.value })} placeholder="Image URL" className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-xs" />
+              <input type="color" value={editingCategory.accent_color || "#79152a"} onChange={(e) => setEditingCategory({ ...editingCategory, accent_color: e.target.value })} className="h-10 w-full rounded-lg border border-[#ddd5ca] cursor-pointer" />
             </div>
-            <select
-              value={waForm.product_id}
-              onChange={(e) => {
-                const prod = products.find((p) => String(p.id) === e.target.value);
-                setWaForm({ ...waForm, product_id: e.target.value, unit_price: prod ? String(prod.base_price) : "", is_preorder: !!prod?.is_preorder });
-              }}
-              className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm"
-            >
-              <option value="">Select Product...</option>
-              {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatINR(p.base_price)})</option>)}
-            </select>
-            <div className="grid grid-cols-3 gap-2">
-              <input placeholder="Size" value={waForm.size} onChange={(e) => setWaForm({ ...waForm, size: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
-              <input type="number" placeholder="Price ₹" value={waForm.unit_price} onChange={(e) => setWaForm({ ...waForm, unit_price: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
-              <input type="number" placeholder="Paid ₹" value={waForm.amount_paid} onChange={(e) => setWaForm({ ...waForm, amount_paid: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
-            </div>
-            <textarea rows={2} placeholder="Order notes / address" value={waForm.notes} onChange={(e) => setWaForm({ ...waForm, notes: e.target.value })} className="w-full p-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={editingCategory.is_active} onChange={(e) => setEditingCategory({ ...editingCategory, is_active: e.target.checked })} className="accent-[#79152a]" />
+              Visible on storefront
+            </label>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setWaModalOpen(false)} className="px-5 h-10 rounded-full border border-[#ddd5ca] text-xs">Cancel</button>
-              <button type="submit" className="px-7 h-10 rounded-full bg-[#247a5a] text-white text-xs uppercase tracking-wider">Create WA Order</button>
+              <button type="button" onClick={() => setEditingCategory(null)} className="px-5 h-9 rounded-full border border-[#ddd5ca] text-xs">Cancel</button>
+              <button type="submit" className="px-6 h-9 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider">Save</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* ==================== MODAL: PRINTABLE PACKING SLIP / INVOICE ==================== */}
+      {invoiceOrder && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 print:static print:bg-white print:p-0">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-8 border border-[#e8e2d8] shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto print:shadow-none print:border-0">
+            <div className="flex items-start justify-between border-b border-[#e8e2d8] pb-4">
+              <div>
+                <h2 className="font-serif-display text-3xl text-[#45151d]">House of Midhuna</h2>
+                <p className="text-[11px] text-[#756e67]">Order Packing Slip / Tax Summary</p>
+              </div>
+              <div className="text-right text-xs">
+                <p className="font-mono font-bold text-[#2c2724]">{invoiceOrder.order_number}</p>
+                <p className="text-[#756e67]">{formatDate(invoiceOrder.created_at)}</p>
+                <p className="text-[10px] uppercase tracking-wider text-[#79152a]">{invoiceOrder.source}</p>
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <p className="text-[10px] uppercase tracking-wider text-[#756e67] mb-1">Ship To</p>
+                <p className="font-semibold">{invoiceOrder.customer_name}</p>
+                <p>{invoiceOrder.shipping_address?.line1}</p>
+                {invoiceOrder.shipping_address?.line2 && <p>{invoiceOrder.shipping_address.line2}</p>}
+                <p>{invoiceOrder.shipping_address?.city}, {invoiceOrder.shipping_address?.state} — {invoiceOrder.shipping_address?.pincode}</p>
+                <p>{invoiceOrder.guest_phone}</p>
+              </div>
+              <div className="sm:text-right">
+                <p className="text-[10px] uppercase tracking-wider text-[#756e67] mb-1">Payment &amp; Dispatch</p>
+                <p>Status: <strong>{statusLabel(invoiceOrder.status)}</strong></p>
+                <p>Payment: {statusLabel(invoiceOrder.payment_status)}</p>
+                {invoiceOrder.courier_name && <p>Courier: {invoiceOrder.courier_name}</p>}
+                {invoiceOrder.awb_number && <p>AWB: {invoiceOrder.awb_number}</p>}
+              </div>
+            </div>
+            <table className="w-full text-xs text-left border-t border-b border-[#e8e2d8]">
+              <thead className="bg-[#f6f3ec] text-[10px] uppercase text-[#756e67]">
+                <tr>
+                  <th className="p-2.5">Item</th>
+                  <th className="p-2.5">SKU / Variant</th>
+                  <th className="p-2.5 text-right">Qty</th>
+                  <th className="p-2.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f0ece5]">
+                {invoiceOrder.items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="p-2.5 font-medium">{item.product_name}</td>
+                    <td className="p-2.5 text-[#756e67]">{item.sku} · {item.size} · {item.color}</td>
+                    <td className="p-2.5 text-right">{item.quantity}</td>
+                    <td className="p-2.5 text-right">{formatINR(item.line_total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex justify-end text-xs">
+              <div className="w-60 space-y-1">
+                <div className="flex justify-between"><span>Subtotal</span><span>{formatINR(invoiceOrder.subtotal)}</span></div>
+                {invoiceOrder.discount_amount > 0 && <div className="flex justify-between text-emerald-700"><span>Discount</span><span>−{formatINR(invoiceOrder.discount_amount)}</span></div>}
+                <div className="flex justify-between"><span>Shipping</span><span>{formatINR(invoiceOrder.shipping_charge)}</span></div>
+                <div className="flex justify-between font-bold text-sm border-t border-[#e8e2d8] pt-1"><span>Total</span><span>{formatINR(invoiceOrder.total_amount)}</span></div>
+                <div className="flex justify-between text-emerald-700"><span>Paid</span><span>{formatINR(invoiceOrder.amount_paid)}</span></div>
+                {invoiceOrder.balance_due > 0 && <div className="flex justify-between text-amber-800 font-semibold"><span>Balance Due</span><span>{formatINR(invoiceOrder.balance_due)}</span></div>}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 print:hidden">
+              <button onClick={() => setInvoiceOrder(null)} className="px-5 h-9 rounded-full border border-[#ddd5ca] text-xs">Close</button>
+              <button onClick={() => window.print()} className="px-6 h-9 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <Printer size={13} /> Print Slip
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

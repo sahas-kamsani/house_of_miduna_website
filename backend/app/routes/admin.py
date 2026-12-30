@@ -4,7 +4,7 @@ import os
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
-from flask import Blueprint, Response, current_app, jsonify, request, send_file
+from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
 from app.auth_utils import admin_required
 from app.extensions import db
 from app.models import (
@@ -12,7 +12,6 @@ from app.models import (
     Cart,
     Category,
     Coupon,
-    Faq,
     InstagramPost,
     NewsletterSubscriber,
     NotificationLog,
@@ -22,11 +21,24 @@ from app.models import (
     Product,
     ProductVariant,
     Review,
+    StockMovement,
     SupportEnquiry,
     User,
 )
-from app.routes.orders import _append_history, _generate_order_number
+from app.services.inventory import (
+    adjust_variant_stock,
+    build_inventory_snapshot,
+    deduct_order_inventory,
+    get_low_stock_threshold,
+    restore_order_inventory,
+    set_variant_stock,
+)
 from app.services.notifications import send_notification
+from app.services.order_utils import (
+    append_order_history,
+    build_customer_status_update,
+    generate_order_number,
+)
 from app.services.payments import create_balance_payment_link, initiate_refund
 
 admin_bp = Blueprint("admin", __name__)
@@ -196,7 +208,13 @@ def overview():
                 "conversion_rate": conversion_rate,
                 "total_customers": User.query.filter_by(role="customer").count(),
                 "total_products": Product.query.count(),
-                "low_stock_variants": ProductVariant.query.filter(ProductVariant.stock_qty <= 3).count(),
+                "low_stock_variants": ProductVariant.query.filter(
+                    ProductVariant.stock_qty <= get_low_stock_threshold()
+                ).count(),
+                "out_of_stock_variants": ProductVariant.query.filter(
+                    ProductVariant.stock_qty <= 0
+                ).count(),
+                "low_stock_threshold": get_low_stock_threshold(),
             },
             "most_viewed_products": most_viewed,
             "popular_categories": popular_categories,
@@ -328,20 +346,73 @@ def admin_update_product(product_id: int):
             setattr(product, bfield, bool(data[bfield]))
 
     if "variants" in data and isinstance(data["variants"], list):
-        ProductVariant.query.filter_by(product_id=product.id).delete()
+        existing_by_id = {v.id: v for v in product.variants}
+        existing_by_key = {(v.size.lower(), v.color.lower()): v for v in product.variants}
+        seen_ids: set[int] = set()
+        actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
+
         for i, v in enumerate(data["variants"]):
-            db.session.add(
-                ProductVariant(
+            size_val = (v.get("size") or "M").strip()
+            color_val = (v.get("color") or "Default").strip()
+            color_hex = (v.get("color_hex") or "#79152a").strip()
+            sku_val = (v.get("sku") or f"{product.sku}-{size_val.replace(' ', '')[:3].upper()}-{i+1}").strip().upper()
+            price_override = float(v["price_override"]) if v.get("price_override") not in (None, "") else None
+            stock_qty = max(0, int(v.get("stock_qty") if v.get("stock_qty") is not None else 0))
+            low_threshold = max(0, int(v.get("low_stock_threshold") if v.get("low_stock_threshold") is not None else 3))
+            is_active = bool(v.get("is_active", True))
+
+            existing = None
+            if v.get("id") and int(v["id"]) in existing_by_id:
+                existing = existing_by_id[int(v["id"])]
+            elif (size_val.lower(), color_val.lower()) in existing_by_key:
+                existing = existing_by_key[(size_val.lower(), color_val.lower())]
+
+            if existing:
+                old_qty = existing.stock_qty
+                existing.size = size_val
+                existing.color = color_val
+                existing.color_hex = color_hex
+                existing.sku = sku_val
+                existing.price_override = price_override
+                existing.low_stock_threshold = low_threshold
+                existing.is_active = is_active
+                if stock_qty != old_qty:
+                    set_variant_stock(
+                        existing,
+                        stock_qty,
+                        reason="manual_adjust",
+                        note=f"Updated via product editor ({product.name})",
+                        actor_email=actor,
+                    )
+                seen_ids.add(existing.id)
+            else:
+                new_var = ProductVariant(
                     product_id=product.id,
-                    size=(v.get("size") or "M").strip(),
-                    color=(v.get("color") or "Default").strip(),
-                    color_hex=(v.get("color_hex") or "#79152a").strip(),
-                    sku=(v.get("sku") or f"{product.sku}-V{i+1}").strip().upper(),
-                    price_override=float(v["price_override"]) if v.get("price_override") else None,
-                    stock_qty=int(v.get("stock_qty") if v.get("stock_qty") is not None else 0),
-                    is_active=bool(v.get("is_active", True)),
+                    size=size_val,
+                    color=color_val,
+                    color_hex=color_hex,
+                    sku=sku_val,
+                    price_override=price_override,
+                    stock_qty=0,
+                    low_stock_threshold=low_threshold,
+                    is_active=is_active,
                 )
-            )
+                db.session.add(new_var)
+                db.session.flush()
+                if stock_qty > 0:
+                    adjust_variant_stock(
+                        new_var,
+                        stock_qty,
+                        reason="restock",
+                        note=f"Initial stock for new variant ({product.name})",
+                        actor_email=actor,
+                    )
+                seen_ids.add(new_var.id)
+
+        # Deactivate removed variants safely instead of deleting (preserves order FK history)
+        for v in product.variants:
+            if v.id not in seen_ids:
+                v.is_active = False
 
     db.session.commit()
     return jsonify({"product": product.to_dict(include_details=True)})
@@ -391,10 +462,38 @@ def admin_create_category():
     return jsonify({"category": cat.to_dict(include_children=True)}), 201
 
 
+@admin_bp.put("/categories/<int:category_id>")
+@admin_required
+def admin_update_category(category_id: int):
+    cat = db.session.get(Category, category_id)
+    if not cat:
+        return jsonify({"error": "Category not found."}), 404
+    data = request.get_json(silent=True) or {}
+    if data.get("name"):
+        cat.name = data["name"].strip()
+    if "description" in data:
+        cat.description = (data.get("description") or "").strip() or None
+    if "image_url" in data:
+        cat.image_url = (data.get("image_url") or "").strip() or None
+    if data.get("accent_color"):
+        cat.accent_color = data["accent_color"].strip()
+    if "parent_id" in data:
+        pid = int(data["parent_id"]) if data.get("parent_id") else None
+        if pid == cat.id:
+            return jsonify({"error": "A category cannot be its own parent."}), 400
+        cat.parent_id = pid
+    if "display_order" in data and data["display_order"] is not None:
+        cat.display_order = int(data["display_order"])
+    if "is_active" in data:
+        cat.is_active = bool(data["is_active"])
+    db.session.commit()
+    return jsonify({"category": cat.to_dict(include_children=True)})
+
+
 @admin_bp.delete("/categories/<int:category_id>")
 @admin_required
 def admin_delete_category(category_id: int):
-    cat = Category.query.get(category_id)
+    cat = db.session.get(Category, category_id)
     if not cat:
         return jsonify({"error": "Category not found."}), 404
     if cat.products:
@@ -404,7 +503,115 @@ def admin_delete_category(category_id: int):
     return jsonify({"deleted": True})
 
 
+# ---------- INVENTORY MANAGEMENT & AUDIT LEDGER ----------
+@admin_bp.get("/inventory")
+@admin_required
+def admin_inventory_list():
+    status_filter = request.args.get("status", "all")
+    search = request.args.get("q", "")
+    return jsonify(build_inventory_snapshot(status_filter=status_filter, search=search))
+
+
+@admin_bp.post("/inventory/adjust")
+@admin_required
+def admin_inventory_adjust():
+    data = request.get_json(silent=True) or {}
+    variant_id = data.get("variant_id")
+    if not variant_id:
+        return jsonify({"error": "variant_id is required."}), 400
+    variant = db.session.get(ProductVariant, int(variant_id))
+    if not variant:
+        return jsonify({"error": "Variant SKU not found."}), 404
+
+    reason = (data.get("reason") or "manual_adjust").strip()
+    note = (data.get("note") or "").strip() or None
+    actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
+
+    try:
+        if "low_stock_threshold" in data and data["low_stock_threshold"] is not None:
+            variant.low_stock_threshold = max(0, int(data["low_stock_threshold"]))
+        if "set_qty" in data and data["set_qty"] is not None:
+            mv = set_variant_stock(variant, int(data["set_qty"]), reason=reason, note=note, actor_email=actor)
+        elif "delta" in data and data["delta"] is not None:
+            mv = adjust_variant_stock(variant, int(data["delta"]), reason=reason, note=note, actor_email=actor)
+        else:
+            db.session.commit()
+            return jsonify({"variant": variant.to_dict(variant.product.base_price if variant.product else None)})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    db.session.commit()
+    return jsonify(
+        {
+            "variant": variant.to_dict(variant.product.base_price if variant.product else None),
+            "movement": mv.to_dict(),
+        }
+    )
+
+
+@admin_bp.get("/inventory/movements")
+@admin_required
+def admin_inventory_movements():
+    limit = min(200, max(1, request.args.get("limit", default=60, type=int)))
+    variant_id = request.args.get("variant_id", type=int)
+    q = StockMovement.query
+    if variant_id:
+        q = q.filter_by(variant_id=variant_id)
+    rows = q.order_by(StockMovement.created_at.desc()).limit(limit).all()
+    return jsonify({"movements": [r.to_dict() for r in rows]})
+
+
+@admin_bp.get("/export/inventory.csv")
+@admin_required
+def export_inventory_csv():
+    snapshot = build_inventory_snapshot()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "SKU",
+            "Product",
+            "Category",
+            "Size",
+            "Color",
+            "Stock Qty",
+            "Low Stock Threshold",
+            "Status",
+            "Unit Price",
+            "Stock Value",
+            "Pre-Order",
+        ]
+    )
+    for row in snapshot["items"]:
+        writer.writerow(
+            [
+                row["sku"],
+                row["product_name"],
+                row["category_name"],
+                row["size"],
+                row["color"],
+                row["stock_qty"],
+                row["low_stock_threshold"],
+                row["status"],
+                row["unit_price"],
+                row["stock_value"],
+                "Yes" if row["is_preorder"] else "No",
+            ]
+        )
+    return Response(
+        buf.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=house-of-midhuna-inventory.csv"},
+    )
+
+
 # ---------- UNIFIED WEBSITE + WHATSAPP ORDERS ----------
+def _serialize_admin_order(order: Order) -> dict:
+    payload = order.to_dict()
+    payload["whatsapp_update_url"] = build_customer_status_update(order)["whatsapp_update_url"]
+    return payload
+
+
 @admin_bp.get("/orders")
 @admin_required
 def admin_list_orders():
@@ -419,25 +626,42 @@ def admin_list_orders():
     if preorder == "true":
         q = q.filter_by(is_preorder=True)
     orders = q.order_by(Order.created_at.desc()).all()
-    return jsonify({"orders": [o.to_dict() for o in orders]})
+    return jsonify({"orders": [_serialize_admin_order(o) for o in orders]})
 
 
 @admin_bp.post("/orders/whatsapp")
 @admin_required
 def admin_create_whatsapp_order():
-    """Creates a WhatsApp order inside the unified Order Management System."""
+    """Creates a variant-aware WhatsApp order inside the unified Order Management System."""
     data = request.get_json(silent=True) or {}
     customer_name = (data.get("customer_name") or "").strip()
     phone = (data.get("phone") or "").strip()
     product_id = data.get("product_id")
+    variant_id = data.get("variant_id")
     quantity = max(1, int(data.get("quantity") or 1))
     amount_paid = float(data.get("amount_paid") or 0)
+    actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
 
     if not customer_name or not phone:
         return jsonify({"error": "Customer name and phone are required."}), 400
 
-    product = Product.query.get(product_id) if product_id else None
-    unit_price = float(data.get("unit_price") or (product.base_price if product else 0))
+    product = db.session.get(Product, int(product_id)) if product_id else None
+    variant = db.session.get(ProductVariant, int(variant_id)) if variant_id else None
+    if variant and product and variant.product_id != product.id:
+        return jsonify({"error": "Selected variant does not belong to this product."}), 400
+    if not product and variant:
+        product = variant.product
+
+    is_preorder = bool(data.get("is_preorder") or (product.is_preorder if product else False))
+    if variant and not is_preorder and variant.stock_qty < quantity:
+        return jsonify({"error": f"Insufficient stock for SKU {variant.sku} (available: {variant.stock_qty})."}), 400
+
+    default_price = (
+        variant.price_override
+        if (variant and variant.price_override is not None)
+        else (product.base_price if product else 0)
+    )
+    unit_price = float(data.get("unit_price") or default_price)
     if unit_price <= 0:
         return jsonify({"error": "Valid item price is required."}), 400
 
@@ -445,7 +669,6 @@ def admin_create_whatsapp_order():
     shipping = float(data.get("shipping_charge") or 0)
     discount = float(data.get("discount_amount") or 0)
     total = max(0.0, subtotal - discount + shipping)
-    is_preorder = bool(data.get("is_preorder") or (product.is_preorder if product else False))
     balance_due = max(0.0, round(total - amount_paid, 2))
     payment_status = "paid" if balance_due <= 0.5 else ("partial" if amount_paid > 0 else "pending")
 
@@ -459,7 +682,7 @@ def admin_create_whatsapp_order():
     }
 
     order = Order(
-        order_number=_generate_order_number(),
+        order_number=generate_order_number(),
         source="WHATSAPP",
         guest_email=(data.get("email") or "").strip().lower() or None,
         guest_phone=phone,
@@ -488,10 +711,11 @@ def admin_create_whatsapp_order():
         OrderItem(
             order_id=order.id,
             product_id=product.id if product else None,
+            variant_id=variant.id if variant else None,
             product_name=(data.get("item_name") or (product.name if product else "WhatsApp Custom Piece")).strip(),
-            sku=product.sku if product else "HOM-WA",
-            size=(data.get("size") or "M").strip(),
-            color=(data.get("color") or "Default").strip(),
+            sku=variant.sku if variant else (product.sku if product else "HOM-WA"),
+            size=variant.size if variant else (data.get("size") or "M").strip(),
+            color=variant.color if variant else (data.get("color") or "Default").strip(),
             image_url=img,
             unit_price=unit_price,
             quantity=quantity,
@@ -500,18 +724,41 @@ def admin_create_whatsapp_order():
             payment_mode="advance" if (is_preorder and balance_due > 0) else "full",
         )
     )
-    _append_history(order, order.status, "Order logged manually from WhatsApp enquiry.")
+    db.session.flush()
+
+    if variant and not is_preorder:
+        deduct_order_inventory(order, reason="whatsapp_order", actor_email=actor)
+
+    append_order_history(order, order.status, "Order logged from WhatsApp enquiry.", actor=actor)
     db.session.commit()
-    return jsonify({"order": order.to_dict()}), 201
+
+    update_msg = build_customer_status_update(
+        order,
+        status=order.status,
+        custom_note="Your WhatsApp order has been recorded in our system.",
+    )
+    if order.guest_email:
+        send_notification(
+            "email",
+            order.guest_email,
+            update_msg["subject"],
+            update_msg["email_body"],
+            related_order_number=order.order_number,
+        )
+
+    payload = _serialize_admin_order(order)
+    payload["whatsapp_update_url"] = update_msg["whatsapp_update_url"]
+    return jsonify({"order": payload}), 201
 
 
 @admin_bp.put("/orders/<int:order_id>")
 @admin_required
 def admin_update_order(order_id: int):
-    order = Order.query.get(order_id)
+    order = db.session.get(Order, order_id)
     if not order:
         return jsonify({"error": "Order not found."}), 404
     data = request.get_json(silent=True) or {}
+    actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
 
     prev_status = order.status
     if data.get("status"):
@@ -532,32 +779,109 @@ def admin_update_order(order_id: int):
         order.amount_paid = float(data["amount_paid"])
         order.balance_due = round(max(0.0, order.total_amount - order.amount_paid), 2)
 
+    if data.get("status") == "cancelled" and prev_status != "cancelled" and data.get("restock", True):
+        restore_order_inventory(order, reason="order_cancelled", actor_email=actor)
+
+    update_msg = None
     if data.get("status") and data["status"] != prev_status:
         note = data.get("status_note") or f"Status updated from {prev_status} to {order.status}."
         if order.awb_number and order.status == "dispatched":
             note += f" Courier: {order.courier_name or 'Shiprocket'}, AWB: {order.awb_number}."
-        _append_history(order, order.status, note)
-        if order.guest_email:
+        append_order_history(order, order.status, note, actor=actor)
+        update_msg = build_customer_status_update(order, status=order.status, custom_note=note)
+        if order.guest_email and data.get("notify_customer", True):
             send_notification(
                 "email",
                 order.guest_email,
-                f"Order Update ({order.status.replace('_', ' ').title()}) — {order.order_number}",
-                f"Namaste {order.customer_name},\n\n{note}\nTracking: {order.tracking_url or 'Available soon in My Account'}",
+                update_msg["subject"],
+                update_msg["email_body"],
                 related_order_number=order.order_number,
             )
 
     db.session.commit()
-    return jsonify({"order": order.to_dict()})
+    payload = _serialize_admin_order(order)
+    if update_msg:
+        payload["whatsapp_update_url"] = update_msg["whatsapp_update_url"]
+    return jsonify({"order": payload})
+
+
+@admin_bp.post("/orders/<int:order_id>/notify")
+@admin_required
+def admin_notify_order_customer(order_id: int):
+    """Sends a customer status update via Email and returns a pre-filled WhatsApp update link."""
+    order = db.session.get(Order, order_id)
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    data = request.get_json(silent=True) or {}
+    custom_note = (data.get("message") or data.get("note") or "").strip() or None
+    channel = (data.get("channel") or "both").lower()
+    actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
+
+    update_msg = build_customer_status_update(order, status=order.status, custom_note=custom_note)
+    email_log = None
+    wa_log = None
+
+    if channel in ("email", "both") and order.guest_email:
+        email_log = send_notification(
+            "email",
+            order.guest_email,
+            data.get("subject") or update_msg["subject"],
+            update_msg["email_body"],
+            related_order_number=order.order_number,
+        )
+    if channel in ("whatsapp", "both") and order.guest_phone:
+        wa_log = NotificationLog(
+            channel="whatsapp",
+            recipient=order.guest_phone,
+            subject=f"WhatsApp Update — {order.order_number}",
+            body=update_msg["whatsapp_message"],
+            related_order_number=order.order_number,
+            status="ready_link",
+        )
+        db.session.add(wa_log)
+
+    append_order_history(
+        order,
+        order.status,
+        f"Customer update sent ({channel}){f': {custom_note}' if custom_note else '.'}",
+        actor=actor,
+    )
+    db.session.commit()
+
+    return jsonify(
+        {
+            "sent": True,
+            "email_status": email_log.status if email_log else "skipped",
+            "whatsapp_update_url": update_msg["whatsapp_update_url"],
+            "whatsapp_message": update_msg["whatsapp_message"],
+            "order": _serialize_admin_order(order),
+        }
+    )
+
+
+@admin_bp.get("/orders/<int:order_id>/notifications")
+@admin_required
+def admin_order_notifications(order_id: int):
+    order = db.session.get(Order, order_id)
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    logs = (
+        NotificationLog.query.filter_by(related_order_number=order.order_number)
+        .order_by(NotificationLog.created_at.desc())
+        .all()
+    )
+    return jsonify({"notifications": [entry.to_dict() for entry in logs]})
 
 
 @admin_bp.post("/orders/<int:order_id>/balance-link")
 @admin_required
 def admin_generate_balance_link(order_id: int):
-    order = Order.query.get(order_id)
+    order = db.session.get(Order, order_id)
     if not order:
         return jsonify({"error": "Order not found."}), 404
     if order.balance_due <= 0:
         return jsonify({"error": "No balance due on this order."}), 400
+    actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
     link = create_balance_payment_link(
         order.order_number,
         order.balance_due,
@@ -566,20 +890,27 @@ def admin_generate_balance_link(order_id: int):
         order.guest_phone or "",
     )
     order.balance_payment_link = link
-    _append_history(order, order.status, f"Balance payment link generated for ₹{int(round(order.balance_due)):,}.")
+    append_order_history(
+        order,
+        order.status,
+        f"Balance payment link generated for ₹{int(round(order.balance_due)):,}.",
+        actor=actor,
+    )
     db.session.commit()
-    return jsonify({"order": order.to_dict(), "balance_payment_link": link})
+    return jsonify({"order": _serialize_admin_order(order), "balance_payment_link": link})
 
 
 @admin_bp.post("/orders/<int:order_id>/refund")
 @admin_required
 def admin_refund_order(order_id: int):
-    order = Order.query.get(order_id)
+    order = db.session.get(Order, order_id)
     if not order:
         return jsonify({"error": "Order not found."}), 404
     data = request.get_json(silent=True) or {}
     amount = float(data.get("amount") or order.amount_paid or 0)
     reason = (data.get("reason") or "Refund processed by admin").strip()
+    restock = bool(data.get("restock", False))
+    actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
     if amount <= 0:
         return jsonify({"error": "Refund amount must be greater than 0."}), 400
 
@@ -595,9 +926,26 @@ def admin_refund_order(order_id: int):
         order.status = "refunded"
     else:
         order.payment_status = "partially_refunded"
-    _append_history(order, order.status, f"Refund of ₹{int(round(amount)):,} initiated ({order.refund_id}): {reason}")
+
+    note = f"Refund of ₹{int(round(amount)):,} initiated ({order.refund_id}): {reason}"
+    if restock:
+        restored = restore_order_inventory(order, reason="order_refunded", actor_email=actor)
+        if restored:
+            note += f" Restocked {sum(m.delta for m in restored)} unit(s)."
+    append_order_history(order, order.status, note, actor=actor)
     db.session.commit()
-    return jsonify({"order": order.to_dict(), "refund": res})
+
+    if order.guest_email:
+        update_msg = build_customer_status_update(order, status=order.status, custom_note=note)
+        send_notification(
+            "email",
+            order.guest_email,
+            update_msg["subject"],
+            update_msg["email_body"],
+            related_order_number=order.order_number,
+        )
+
+    return jsonify({"order": _serialize_admin_order(order), "refund": res})
 
 
 # ---------- CUSTOMERS ----------
@@ -745,7 +1093,7 @@ def admin_update_policy(slug: str):
 @admin_required
 def admin_notifications():
     logs = NotificationLog.query.order_by(NotificationLog.created_at.desc()).limit(50).all()
-    return jsonify({"notifications": [l.to_dict() for l in logs]})
+    return jsonify({"notifications": [entry.to_dict() for entry in logs]})
 
 
 # ---------- INSTAGRAM REELS & FEED INTEGRATION ----------

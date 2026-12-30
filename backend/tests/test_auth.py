@@ -1,0 +1,67 @@
+from app.routes import auth as auth_routes
+
+
+def test_health_endpoint(client):
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["status"] == "ok"
+    assert data["brand"] == "House of Midhuna"
+
+
+def test_register_login_and_duplicate_blocked(client):
+    res = client.post(
+        "/api/auth/register",
+        json={
+            "email": "new@test.com",
+            "password": "Password@1",
+            "full_name": "New Shopper",
+            "phone": "+919876543210",
+        },
+    )
+    assert res.status_code == 201
+    assert res.get_json()["user"]["role"] == "customer"
+
+    dup = client.post(
+        "/api/auth/register",
+        json={"email": "new@test.com", "password": "Password@1", "full_name": "Dup"},
+    )
+    assert dup.status_code == 409
+
+
+def test_admin_rbac_enforced(client, customer_headers, admin_headers):
+    assert client.get("/api/admin/overview").status_code == 401
+    assert client.get("/api/admin/overview", headers=customer_headers).status_code == 403
+    assert client.get("/api/admin/overview", headers=admin_headers).status_code == 200
+
+
+def test_brute_force_lockout(client):
+    auth_routes._FAILED_LOGINS.clear()
+    for _ in range(5):
+        r = client.post("/api/auth/login", json={"email": "lock@test.com", "password": "wrong"})
+        assert r.status_code == 401
+    locked = client.post("/api/auth/login", json={"email": "lock@test.com", "password": "wrong"})
+    assert locked.status_code == 429
+    auth_routes._FAILED_LOGINS.clear()
+
+
+def test_google_signin_unconfigured_returns_503(client):
+    res = client.post("/api/auth/google", json={"credential": "dummy"})
+    assert res.status_code == 503
+    assert "not configured" in res.get_json()["error"].lower()
+
+
+def test_admin_strong_password_policy(client, admin_headers):
+    weak = client.post(
+        "/api/auth/change-password",
+        headers=admin_headers,
+        json={"current_password": "AdminPass@123", "new_password": "weak"},
+    )
+    assert weak.status_code == 400
+
+    strong = client.post(
+        "/api/auth/change-password",
+        headers=admin_headers,
+        json={"current_password": "AdminPass@123", "new_password": "NewStrong@2027!"},
+    )
+    assert strong.status_code == 200
