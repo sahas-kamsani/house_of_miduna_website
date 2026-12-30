@@ -4,9 +4,35 @@
 
 ---
 
+## Live Production Launch Steps (`houseofmidhuna.com`)
+
+**Recommended Zero-Ops Stack (₹0/mo to launch → $7/mo when taking daily live orders):**
+Keep **Hostinger** for your domain (`houseofmidhuna.com`) and email (`varshitha@houseofmidhuna.com`), and deploy on:
+- **Database:** **Neon** (free PostgreSQL, never expires)
+- **Backend API:** **Render** (free Web Service via [`render.yaml`](render.yaml) — upgrade to Starter `$7/mo` for always-on checkout/webhooks)
+- **Media Storage:** **Cloudflare R2** (free 10 GB, zero egress fees)
+- **Frontend:** **Vercel** (free Hobby tier, global CDN, auto SSL)
+
+### Quick 6-Step Launch Summary
+1. **Neon PostgreSQL:** Create a project at [neon.tech](https://neon.tech) (Singapore region, Postgres 16) → copy `DATABASE_URL` (`?sslmode=require`).
+2. **Render Backend:** [render.com](https://render.com) → **New → Blueprint** → import this repo → paste `DATABASE_URL` and strong `ADMIN_PASSWORD` → auto-runs `flask db upgrade` across all 23 tables → run the one-time seed command in Render Shell.
+3. **Cloudflare R2:** Create public bucket `house-of-midhuna-media` + API token → add `S3_*` env vars in Render.
+4. **Vercel Frontend:** [vercel.com](https://vercel.com) → import this repo with **Root Directory = `frontend`** → set `NEXT_PUBLIC_API_URL=/api`, `NEXT_PUBLIC_API_ORIGIN`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` → add domain `houseofmidhuna.com` & `www.houseofmidhuna.com`.
+5. **Hostinger DNS** *(keep MX/SPF/DKIM email records untouched!)*:
+   - `A` `@` → `76.76.21.21` (confirm in Vercel)
+   - `CNAME` `www` → `cname.vercel-dns.com`
+   - `CNAME` `api` → `<your-render-service>.onrender.com`
+6. **Live Razorpay & Google OAuth:** Add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` in Render; point Razorpay webhook (`payment.captured`, `order.paid`) to `https://api.houseofmidhuna.com/api/webhooks/razorpay`; add `https://houseofmidhuna.com` & `https://www.houseofmidhuna.com` to Google Cloud Console Authorized JS origins.
+
+> **Full click-by-click walkthrough:** **[docs/FREE_PRODUCTION_LAUNCH.md](docs/FREE_PRODUCTION_LAUNCH.md)**
+> *(Prefer self-hosting on a Hostinger Ubuntu VPS instead? See **[docs/HOSTINGER_VPS_DEPLOY.md](docs/HOSTINGER_VPS_DEPLOY.md)**.)*
+
+---
+
 ## Architecture & Documentation
 
-- **[Hostinger VPS Deployment Guide](docs/HOSTINGER_VPS_DEPLOY.md)** — **Self-hosting `houseofmidhuna.com` on Hostinger Ubuntu VPS** via Docker Compose, PostgreSQL 16, Gunicorn, Next.js standalone & Caddy automatic SSL
+- **[Free Production Launch Guide](docs/FREE_PRODUCTION_LAUNCH.md)** — **Recommended:** exact step-by-step launch on Neon + Render + Cloudflare R2 + Vercel + Hostinger DNS (`houseofmidhuna.com`)
+- **[Hostinger VPS Deployment Guide](docs/HOSTINGER_VPS_DEPLOY.md)** — Alternative self-hosting stack via Docker Compose, PostgreSQL 16 & Caddy SSL
 - **[Production Master Guide](docs/PRODUCTION_MASTER_GUIDE.md)** — **Start here for go-live:** complete built vs. missing inventory, PostgreSQL DB selection & connection guide, production RBAC roles & permissions matrix, and exact 7-step launch playbook
 - **[System Architecture & Tech Design](docs/ARCHITECTURE.md)** — Mermaid diagrams, ERD, Order/Inventory sequence, state machine, security controls & admin customisation matrix
 - **[REST API Reference](docs/API.md)** — All public, customer, checkout & admin endpoints
