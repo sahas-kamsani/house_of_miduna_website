@@ -683,74 +683,26 @@ document.getElementById("open-admin-mobile")?.addEventListener("click", () => {
   requestAnimationFrame(frame);
 })();
 
-// Everywhere Animated Luxury Cursor: rotating gold halo + sparkle trail + click ripple
+// Subtle Sparkle Dust Trail + Interactive Card Spotlight (no cursor circles)
 if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
-  const dot = document.getElementById("hom-cursor-dot");
-  const ring = document.getElementById("hom-cursor-ring");
-  if (dot && ring) {
-    let tx = -100, ty = -100, rx = -100, ry = -100;
-    let lastSpark = 0;
-    const INTERACTIVE = "a, button, summary, input, select, textarea, .product-media, .category-card, .look, .yt-theme, .short-card";
+  let lastSpark = 0;
+  window.addEventListener("mousemove", (e) => {
+    const now = performance.now();
+    if (document.documentElement.classList.contains("motion") && now - lastSpark > 46) {
+      lastSpark = now;
+      const spark = document.createElement("span");
+      spark.className = "hom-cursor-spark";
+      spark.style.left = e.clientX + (Math.random() - 0.5) * 14 + "px";
+      spark.style.top = e.clientY + (Math.random() - 0.5) * 14 + "px";
+      document.body.appendChild(spark);
+      setTimeout(() => spark.remove(), 760);
+    }
 
-    window.addEventListener("mousemove", (e) => {
-      tx = e.clientX;
-      ty = e.clientY;
-      dot.style.left = tx + "px";
-      dot.style.top = ty + "px";
-      dot.classList.add("visible");
-      ring.classList.add("visible");
-
-      // Spawn subtle golden sparkle particles anywhere cursor moves
-      const now = performance.now();
-      if (document.documentElement.classList.contains("motion") && now - lastSpark > 42) {
-        lastSpark = now;
-        const spark = document.createElement("span");
-        spark.className = "hom-cursor-spark";
-        const jx = (Math.random() - 0.5) * 14;
-        const jy = (Math.random() - 0.5) * 14;
-        spark.style.left = tx + jx + "px";
-        spark.style.top = ty + jy + "px";
-        document.body.appendChild(spark);
-        setTimeout(() => spark.remove(), 760);
-      }
-
-      // Spotlight glow inside cards under cursor
-      const card = e.target.closest(".product-card, .category-card, .yt-theme, .look, .logo-frame");
-      if (card) {
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty("--mx", ((e.clientX - rect.left) / rect.width) * 100 + "%");
-        card.style.setProperty("--my", ((e.clientY - rect.top) / rect.height) * 100 + "%");
-      }
-
-      // Expand gold halo on interactive hover targets
-      const hoverable = Boolean(e.target.closest(INTERACTIVE));
-      dot.classList.toggle("hover", hoverable);
-      ring.classList.toggle("hover", hoverable);
-    }, { passive: true });
-
-    // Expanding gold ripple on click anywhere on the page
-    window.addEventListener("mousedown", (e) => {
-      if (!document.documentElement.classList.contains("motion")) return;
-      const ripple = document.createElement("span");
-      ripple.className = "hom-cursor-ripple";
-      ripple.style.left = e.clientX + "px";
-      ripple.style.top = e.clientY + "px";
-      document.body.appendChild(ripple);
-      setTimeout(() => ripple.remove(), 580);
-    });
-
-    document.addEventListener("mouseleave", () => {
-      dot.classList.remove("visible");
-      ring.classList.remove("visible");
-    });
-
-    const animateRing = () => {
-      rx += (tx - rx) * 0.16;
-      ry += (ty - ry) * 0.16;
-      ring.style.left = rx + "px";
-      ring.style.top = ry + "px";
-      requestAnimationFrame(animateRing);
-    };
-    requestAnimationFrame(animateRing);
-  }
+    const card = e.target.closest(".product-card, .category-card, .yt-theme, .look, .logo-frame");
+    if (card) {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", ((e.clientX - rect.left) / rect.width) * 100 + "%");
+      card.style.setProperty("--my", ((e.clientY - rect.top) / rect.height) * 100 + "%");
+    }
+  }, { passive: true });
 }
