@@ -201,8 +201,14 @@ function renderProducts() {
 }
 
 function updateCounts() {
-  document.getElementById("cart-count").textContent = cart.reduce((s, i) => s + i.qty, 0);
-  document.getElementById("wish-count").textContent = wishlist.length;
+  const cCount = cart.reduce((s, i) => s + i.qty, 0);
+  const wCount = wishlist.length;
+  const cEl = document.getElementById("cart-count");
+  const wEl = document.getElementById("wish-count");
+  cEl.textContent = cCount;
+  wEl.textContent = wCount;
+  cEl.hidden = cCount === 0;
+  wEl.hidden = wCount === 0;
 }
 
 window.toggleWish = (id) => {
@@ -502,6 +508,18 @@ document.getElementById("sort-select").addEventListener("change", (e) => { sortB
 document.getElementById("open-cart").addEventListener("click", () => { renderCart(); document.getElementById("cart-drawer").hidden = false; });
 document.getElementById("open-wishlist").addEventListener("click", () => { renderWishlist(); document.getElementById("wish-drawer").hidden = false; });
 document.getElementById("open-track").addEventListener("click", () => { document.getElementById("track-modal").hidden = false; });
+document.getElementById("nav-track-link")?.addEventListener("click", (e) => { e.preventDefault(); document.getElementById("track-modal").hidden = false; });
+document.getElementById("nav-preorder-link")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  activeCat = "Pre-Order";
+  document.querySelectorAll("#filter-pills .pill").forEach((x) => x.classList.toggle("active", x.dataset.cat === "Pre-Order"));
+  renderProducts();
+  document.getElementById("collections").scrollIntoView({ behavior: "smooth" });
+});
+document.getElementById("open-search")?.addEventListener("click", () => {
+  document.getElementById("collections").scrollIntoView({ behavior: "smooth" });
+  setTimeout(() => document.getElementById("search-input")?.focus(), 400);
+});
 document.getElementById("open-admin").addEventListener("click", () => { renderAdmin(); document.getElementById("admin-modal").hidden = false; });
 document.querySelectorAll("[data-close]").forEach((btn) => {
   btn.addEventListener("click", () => (document.getElementById(btn.dataset.close).hidden = true));

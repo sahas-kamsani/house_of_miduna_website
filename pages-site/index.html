@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261230b" />
   <script>
     (function () {
       var on = true;
@@ -36,31 +36,35 @@
         </span>
       </a>
       <nav class="site-nav" id="site-nav">
-        <a href="#home">Home</a>
-        <a href="#collections">Shop</a>
+        <a href="#home" class="active">Home</a>
+        <a href="#collections">Collections</a>
         <a href="#categories">Categories</a>
+        <a href="#collections" id="nav-preorder-link">Pre-Orders</a>
         <a href="#youtube">YouTube</a>
         <a href="#about">About</a>
         <a href="#lookbook">Lookbook</a>
+        <a href="#track-trigger" id="nav-track-link">Track Order</a>
         <a href="#faq">FAQ</a>
-        <a href="#contact">Contact</a>
-        <button type="button" class="mobile-admin-link" id="open-admin-mobile">Admin</button>
+        <button type="button" class="mobile-admin-link" id="open-admin-mobile" hidden>Admin</button>
       </nav>
       <div class="header-actions">
-        <button type="button" class="icon-btn" id="open-track" title="Track Order" aria-label="Track Order">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 17h4V5H2v12h3m15 0h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+        <button type="button" class="icon-btn" id="open-search" title="Search" aria-label="Search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         </button>
         <button type="button" class="icon-btn" id="open-wishlist" title="Wishlist" aria-label="Wishlist">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-          <span class="badge" id="wish-count">0</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          <span class="badge" id="wish-count" hidden>0</span>
         </button>
-        <button type="button" class="icon-btn" id="open-cart" title="Shopping Bag" aria-label="Shopping Bag">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-          <span class="badge wine" id="cart-count">0</span>
+        <button type="button" class="icon-btn" id="open-track" title="Track Order" aria-label="Track Order">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
         </button>
         <button type="button" class="icon-btn admin-pill" id="open-admin" title="Store Admin" aria-label="Admin">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
           Admin
+        </button>
+        <button type="button" class="icon-btn" id="open-cart" title="Shopping Bag" aria-label="Shopping Bag">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="badge wine" id="cart-count" hidden>0</span>
         </button>
         <a href="https://wa.me/919398062893?text=Hi%20House%20of%20Midhuna%2C%20I%27d%20like%20to%20order" target="_blank" rel="noopener" class="nav-cta-wa">Shop on WhatsApp</a>
         <button class="nav-toggle" aria-label="Open menu" aria-expanded="false">
@@ -535,6 +539,6 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261230b"></script>
 </body>
 </html>
