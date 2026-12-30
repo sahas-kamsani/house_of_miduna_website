@@ -33,6 +33,7 @@ section{scroll-margin-top:86px}
 .site-nav a.active{color:var(--wine);font-weight:500}
 .site-nav a.active::after{width:100%}
 .mobile-admin-link{display:none !important;background:none;border:0;color:var(--wine);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;cursor:pointer;padding:8px 0}
+.icon-btn.admin-pill{display:none !important}
 .header-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .icon-btn{position:relative;background:transparent;border:1px solid transparent;border-radius:999px;height:36px;min-width:36px;padding:0 8px;color:var(--ink);font-size:10px;text-transform:uppercase;letter-spacing:1.1px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:all .22s ease;white-space:nowrap}
 .icon-btn:hover{background:var(--off);border-color:var(--line);color:var(--wine);transform:translateY(-1px)}
@@ -399,7 +400,7 @@ main section > *{position:relative;z-index:3}
   .nav-toggle{display:block}
   .site-nav{display:none;position:absolute;left:0;right:0;top:100%;background:var(--paper);flex-direction:column;padding:18px;border-bottom:1px solid var(--line);box-shadow:0 16px 32px rgba(69,21,29,.08)}
   .site-nav.open{display:flex}
-  .mobile-admin-link{display:block !important}
+  .mobile-admin-link{display:none !important}
   .hero,.yt-layout,.about-grid,.contact-grid,.pdp-grid{grid-template-columns:1fr}
   .hero-aside{margin:0 auto}
   .category-grid,.shorts-row,.ig-grid,.kpi-grid{grid-template-columns:repeat(2,1fr)}

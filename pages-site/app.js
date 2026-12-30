@@ -870,12 +870,26 @@ renderProducts();
 renderCart();
 renderWishlist();
 
-// Mobile Admin button inside drawer
-document.getElementById("open-admin-mobile")?.addEventListener("click", () => {
-  document.getElementById("site-nav").classList.remove("open");
+// Admin button is hidden from all public users.
+// Open privately via URL ?admin=1 (or #admin) OR keyboard shortcut Cmd/Ctrl + Shift + A.
+const openAdminModal = () => {
   renderAdmin();
   document.getElementById("admin-modal").hidden = false;
+};
+document.getElementById("open-admin")?.addEventListener("click", openAdminModal);
+document.getElementById("open-admin-mobile")?.addEventListener("click", () => {
+  document.getElementById("site-nav").classList.remove("open");
+  openAdminModal();
 });
+window.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "a") {
+    e.preventDefault();
+    openAdminModal();
+  }
+});
+if (new URLSearchParams(window.location.search).get("admin") === "1" || window.location.hash === "#admin") {
+  setTimeout(openAdminModal, 200);
+}
 
 // Interactive White-Space Silk Aura & Gold-Petal Particle Canvas
 (function initWhitespaceAura() {
