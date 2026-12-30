@@ -20,35 +20,44 @@ def get_order_prefix() -> str:
 def generate_order_number() -> str:
     """Generates a sequential, human-readable Order ID like HOM-2026-001007.
 
-    Uses OrderSequence per calendar year so order IDs stay auditable and collision-free.
+    Uses OrderSequence with row-level locking (`FOR UPDATE` on PostgreSQL)
+    so concurrent checkouts cannot collide across workers.
     """
     year = datetime.now(timezone.utc).year
     prefix = get_order_prefix()
 
-    seq = OrderSequence.query.filter_by(year=year).first()
-    if not seq:
-        # Bootstrap from highest existing order number for this year (minimum 1000)
-        max_num = 1000
-        pattern = re.compile(rf"-{year}-(\d+)$")
-        for (existing_num,) in db.session.query(Order.order_number).all():
-            m = pattern.search(existing_num or "")
-            if m:
-                max_num = max(max_num, int(m.group(1)))
-        seq = OrderSequence(year=year, last_number=max_num)
-        db.session.add(seq)
-        try:
-            db.session.flush()
-        except IntegrityError:
-            db.session.rollback()
-            seq = OrderSequence.query.filter_by(year=year).first()
+    for _attempt in range(5):
+        query = OrderSequence.query.filter_by(year=year)
+        # SQLite ignores FOR UPDATE; PostgreSQL locks the row atomically until commit/rollback.
+        dialect_name = db.session.get_bind().dialect.name if db.session.get_bind() else "sqlite"
+        if dialect_name != "sqlite":
+            query = query.with_for_update()
 
-    seq.last_number += 1
-    candidate = f"{prefix}-{year}-{seq.last_number:06d}"
-    while Order.query.filter_by(order_number=candidate).first():
+        seq = query.first()
+        if not seq:
+            max_num = 1000
+            pattern = re.compile(rf"-{year}-(\d+)$")
+            for (existing_num,) in db.session.query(Order.order_number).all():
+                m = pattern.search(existing_num or "")
+                if m:
+                    max_num = max(max_num, int(m.group(1)))
+            seq = OrderSequence(year=year, last_number=max_num)
+            db.session.add(seq)
+            try:
+                db.session.flush()
+            except IntegrityError:
+                db.session.rollback()
+                continue
+
         seq.last_number += 1
         candidate = f"{prefix}-{year}-{seq.last_number:06d}"
-    db.session.flush()
-    return candidate
+        while Order.query.filter_by(order_number=candidate).first():
+            seq.last_number += 1
+            candidate = f"{prefix}-{year}-{seq.last_number:06d}"
+        db.session.flush()
+        return candidate
+
+    raise RuntimeError("Could not allocate a unique sequential order ID after retries.")
 
 
 def append_order_history(order: Order, status: str, note: str, actor: str | None = None):

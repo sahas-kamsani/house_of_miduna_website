@@ -63,6 +63,17 @@ def verify_payment_signature(order_id: str, payment_id: str, signature: str) -> 
     return hmac.compare_digest(expected, signature or "")
 
 
+def verify_webhook_signature(raw_body: bytes, signature: str) -> bool:
+    """Verifies Razorpay webhook HMAC-SHA256 signature against the raw request payload."""
+    webhook_secret = (current_app.config.get("RAZORPAY_WEBHOOK_SECRET") or "").strip()
+    if not webhook_secret or not signature:
+        return False
+    expected = hmac.new(
+        webhook_secret.encode("utf-8"), raw_body or b"", hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature.strip())
+
+
 def initiate_refund(payment_id: str, amount_inr: float, reason: str = "Customer cancellation"):
     auth = _razorpay_auth()
     paise = int(round(amount_inr * 100))

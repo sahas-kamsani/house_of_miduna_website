@@ -1,4 +1,5 @@
-from app.routes import auth as auth_routes
+from app.extensions import db
+from app.models import LoginAttempt
 
 
 def test_health_endpoint(client):
@@ -35,14 +36,18 @@ def test_admin_rbac_enforced(client, customer_headers, admin_headers):
     assert client.get("/api/admin/overview", headers=admin_headers).status_code == 200
 
 
-def test_brute_force_lockout(client):
-    auth_routes._FAILED_LOGINS.clear()
+def test_brute_force_lockout(app, client):
+    with app.app_context():
+        LoginAttempt.query.delete()
+        db.session.commit()
     for _ in range(5):
         r = client.post("/api/auth/login", json={"email": "lock@test.com", "password": "wrong"})
         assert r.status_code == 401
     locked = client.post("/api/auth/login", json={"email": "lock@test.com", "password": "wrong"})
     assert locked.status_code == 429
-    auth_routes._FAILED_LOGINS.clear()
+    with app.app_context():
+        rec = LoginAttempt.query.filter(LoginAttempt.key.endswith(":lock@test.com")).first()
+        assert rec is not None and rec.fail_count == 5 and rec.locked_until is not None
 
 
 def test_google_signin_unconfigured_returns_503(client):

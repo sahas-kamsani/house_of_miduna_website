@@ -11,7 +11,21 @@ INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
+DEFAULT_SECRET_KEYS = {
+    "hom-dev-secret-change-in-production",
+    "change-this-to-a-strong-random-secret",
+    "",
+}
+DEFAULT_JWT_SECRETS = {
+    "hom-jwt-secret-change-in-production",
+    "change-this-to-a-strong-jwt-secret",
+    "",
+}
+
+
 class Config:
+    FLASK_ENV = os.getenv("FLASK_ENV", "development").strip().lower()
+    SKIP_AUTO_CREATE = os.getenv("SKIP_AUTO_CREATE", "").lower() in ("1", "true", "yes")
     SECRET_KEY = os.getenv("SECRET_KEY", "hom-dev-secret-change-in-production")
     JWT_SECRET = os.getenv("JWT_SECRET", "hom-jwt-secret-change-in-production")
     JWT_EXP_HOURS = int(os.getenv("JWT_EXP_HOURS", "168"))  # 7 days
@@ -46,6 +60,15 @@ class Config:
 
     RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "").strip()
     RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+
+    # Cloudflare R2 / AWS S3-compatible media storage (falls back to local disk when unset)
+    S3_BUCKET = os.getenv("S3_BUCKET", "").strip()
+    S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL", "").strip()
+    S3_ACCESS_KEY_ID = os.getenv("S3_ACCESS_KEY_ID", "").strip()
+    S3_SECRET_ACCESS_KEY = os.getenv("S3_SECRET_ACCESS_KEY", "").strip()
+    S3_REGION = os.getenv("S3_REGION", "auto").strip() or "auto"
+    S3_PUBLIC_BASE_URL = os.getenv("S3_PUBLIC_BASE_URL", "").strip().rstrip("/")
 
     SHIPROCKET_EMAIL = os.getenv("SHIPROCKET_EMAIL", "").strip()
     SHIPROCKET_PASSWORD = os.getenv("SHIPROCKET_PASSWORD", "").strip()
@@ -65,3 +88,26 @@ class Config:
 
     ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@houseofmidhuna.com")
     ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "MidhunaAdmin@2026")
+
+
+def validate_production_config(app_config) -> None:
+    """Fail fast in production if insecure default or short secrets are configured."""
+    if app_config.get("FLASK_ENV") != "production" or app_config.get("TESTING"):
+        return
+
+    errors = []
+    secret = str(app_config.get("SECRET_KEY") or "")
+    jwt_secret = str(app_config.get("JWT_SECRET") or "")
+    admin_pw = str(app_config.get("ADMIN_PASSWORD") or "")
+
+    if secret in DEFAULT_SECRET_KEYS or len(secret) < 32:
+        errors.append("SECRET_KEY must be set to a random string of at least 32 characters.")
+    if jwt_secret in DEFAULT_JWT_SECRETS or len(jwt_secret) < 32:
+        errors.append("JWT_SECRET must be set to a random string of at least 32 characters.")
+    if admin_pw in ("", "MidhunaAdmin@2026") or len(admin_pw) < 10:
+        errors.append("ADMIN_PASSWORD must be changed from the default demo value (10+ characters).")
+
+    if errors:
+        raise RuntimeError(
+            "Production configuration validation failed:\n- " + "\n- ".join(errors)
+        )

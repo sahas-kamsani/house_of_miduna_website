@@ -1,8 +1,8 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
 from sqlalchemy import inspect, text
-from app.config import Config
-from app.extensions import db
+from app.config import Config, validate_production_config
+from app.extensions import db, migrate
 
 
 def _ensure_sqlite_columns():
@@ -31,6 +31,7 @@ def create_app(test_config: dict | None = None):
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
+    validate_production_config(app.config)
 
     CORS(
         app,
@@ -39,6 +40,7 @@ def create_app(test_config: dict | None = None):
     )
 
     db.init_app(app)
+    migrate.init_app(app, db)
 
     # Register blueprints
     from app.routes.auth import auth_bp
@@ -49,6 +51,7 @@ def create_app(test_config: dict | None = None):
     from app.routes.analytics import analytics_bp
     from app.routes.uploads import uploads_bp
     from app.routes.admin import admin_bp
+    from app.routes.webhooks import webhooks_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(catalog_bp, url_prefix="/api")
@@ -58,15 +61,20 @@ def create_app(test_config: dict | None = None):
     app.register_blueprint(analytics_bp, url_prefix="/api/analytics")
     app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
+    app.register_blueprint(webhooks_bp, url_prefix="/api/webhooks")
 
     @app.get("/api/health")
     def health():
+        from app.services.storage import is_cloud_storage_enabled
+
         return jsonify({
             "status": "ok",
             "brand": "House of Midhuna",
-            "stack": "Python Flask + SQLAlchemy + Next.js",
+            "stack": "Python Flask + SQLAlchemy + Alembic + Next.js",
+            "env": app.config.get("FLASK_ENV", "development"),
             "payments_mode": "live" if app.config["RAZORPAY_KEY_ID"] else "test_simulation",
             "shipping_mode": "shiprocket_live" if app.config["SHIPROCKET_EMAIL"] else "simulated",
+            "storage_mode": "s3_r2" if is_cloud_storage_enabled() else "local_disk",
         })
 
     @app.after_request
@@ -77,10 +85,11 @@ def create_app(test_config: dict | None = None):
         return response
 
     with app.app_context():
-        db.create_all()
-        _ensure_sqlite_columns()
-        if not app.config.get("SKIP_SEED"):
-            from app.seed import seed_database
-            seed_database()
+        if not app.config.get("SKIP_AUTO_CREATE"):
+            db.create_all()
+            _ensure_sqlite_columns()
+            if not app.config.get("SKIP_SEED"):
+                from app.seed import seed_database
+                seed_database()
 
     return app

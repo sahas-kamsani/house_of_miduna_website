@@ -671,6 +671,17 @@ class OrderSequence(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class LoginAttempt(db.Model):
+    """DB-backed brute-force login lockout table (safe across multiple Gunicorn workers & restarts)."""
+    __tablename__ = "login_attempts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(320), unique=True, nullable=False, index=True)
+    fail_count = db.Column(db.Integer, nullable=False, default=0)
+    locked_until = db.Column(db.DateTime(timezone=True), nullable=True)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class StockMovement(db.Model):
     """Immutable inventory audit ledger tracking every stock change across orders & admin actions."""
     __tablename__ = "stock_movements"

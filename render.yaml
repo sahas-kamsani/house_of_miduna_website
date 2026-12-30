@@ -4,10 +4,12 @@ services:
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn "app:create_app()" --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    startCommand: FLASK_APP=run.py flask db upgrade && gunicorn "app:create_app()" --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
     envVars:
       - key: FLASK_ENV
         value: production
+      - key: SKIP_AUTO_CREATE
+        value: "1"
       - key: PYTHON_VERSION
         value: 3.13.0
       - key: SECRET_KEY
@@ -22,6 +24,10 @@ services:
         value: https://houseofmidhuna.com,https://www.houseofmidhuna.com
       - key: FRONTEND_URL
         value: https://houseofmidhuna.com
+      - key: ADMIN_EMAIL
+        value: admin@houseofmidhuna.com
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: WHATSAPP_NUMBER
         value: "919398062893"
       - key: SUPPORT_EMAIL
@@ -30,6 +36,36 @@ services:
         value: wardrobewins_3107
       - key: INSTAGRAM_URL
         value: https://www.instagram.com/wardrobewins_3107/
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_PUBLIC_BASE_URL
+        sync: false
+      - key: SHIPROCKET_EMAIL
+        sync: false
+      - key: SHIPROCKET_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
 
 databases:
   - name: house-of-midhuna-db

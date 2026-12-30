@@ -84,6 +84,84 @@ export default function CheckoutPage() {
       .catch(() => {});
   }, [cart, pincode, couponCode, paymentMethod]);
 
+  const loadRazorpayScript = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      if ((window as any).Razorpay) return resolve(true);
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
+  const openLiveRazorpay = async (res: { order: Order; payable_now: number; payment: any }) => {
+    const loaded = await loadRazorpayScript();
+    if (!loaded || !(window as any).Razorpay) {
+      toast("Unable to load Razorpay Checkout. Please check your internet connection.", "error");
+      return;
+    }
+
+    const rzp = new (window as any).Razorpay({
+      key: res.payment.key_id,
+      amount: res.payment.amount_paise,
+      currency: res.payment.currency || "INR",
+      name: "House of Midhuna",
+      description: `Order ${res.order.order_number}`,
+      image: "/images/logo.png",
+      order_id: res.payment.razorpay_order_id,
+      prefill: {
+        name: fullName,
+        email,
+        contact: phone,
+      },
+      notes: {
+        order_number: res.order.order_number,
+      },
+      theme: {
+        color: "#45151d",
+      },
+      handler: async (response: {
+        razorpay_order_id: string;
+        razorpay_payment_id: string;
+        razorpay_signature: string;
+      }) => {
+        try {
+          const verified = await apiFetch<{ order: Order }>(
+            `/orders/${res.order.order_number}/verify-payment`,
+            {
+              method: "POST",
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                session_id: getSessionId(),
+                traffic_source: getTrafficSource(),
+              }),
+            }
+          );
+          setConfirmedOrder(verified.order);
+          clearCart();
+          toast("Payment verified & order confirmed!");
+        } catch (err: any) {
+          toast(
+            err.message || "Payment received — confirmation is syncing. Please check Track Order shortly.",
+            "error"
+          );
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          toast(`Payment cancelled. Order ${res.order.order_number} is saved as pending payment.`, "info");
+        },
+      },
+    });
+    rzp.on("payment.failed", (resp: any) => {
+      toast(resp?.error?.description || "Payment failed. Please try another method.", "error");
+    });
+    rzp.open();
+  };
+
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -121,6 +199,8 @@ export default function CheckoutPage() {
         setConfirmedOrder(res.order);
         clearCart();
         toast("Order confirmed!");
+      } else if (res.payment?.mode === "live") {
+        await openLiveRazorpay(res);
       } else {
         setPendingOrder(res);
       }

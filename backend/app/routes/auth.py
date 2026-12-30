@@ -1,6 +1,5 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
-import time
 from flask import Blueprint, current_app, g, jsonify, request
 from app.auth_utils import (
     auth_required,
@@ -10,43 +9,58 @@ from app.auth_utils import (
     verify_password,
 )
 from app.extensions import db
-from app.models import Address, Order, User, WishlistItem
+from app.models import Address, LoginAttempt, Order, User, WishlistItem
 from app.services.notifications import send_notification
 
 auth_bp = Blueprint("auth", __name__)
 
-# Strict login brute-force protection: 5 failures -> 15 min lockout
-_FAILED_LOGINS: dict[str, dict] = {}
+# DB-backed brute-force login protection: 5 failures -> 15 min lockout
 _MAX_FAILS = 5
 _LOCK_SECONDS = 15 * 60
 
 
 def _login_key(identifier: str) -> str:
     ip = request.headers.get("X-Forwarded-For", request.remote_addr or "local").split(",")[0].strip()
-    return f"{ip}:{identifier.lower()}"
+    return f"{ip}:{identifier.lower()}"[:320]
+
+
+def _to_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def _is_locked(key: str) -> int:
-    rec = _FAILED_LOGINS.get(key)
-    if not rec:
+    rec = LoginAttempt.query.filter_by(key=key).first()
+    if not rec or not rec.locked_until:
         return 0
-    if rec.get("locked_until", 0) > time.time():
-        return int(rec["locked_until"] - time.time())
-    if rec.get("locked_until", 0) and rec["locked_until"] <= time.time():
-        _FAILED_LOGINS.pop(key, None)
+    now = datetime.now(timezone.utc)
+    locked_until = _to_utc(rec.locked_until)
+    if locked_until and locked_until > now:
+        return int((locked_until - now).total_seconds()) + 1
+    rec.fail_count = 0
+    rec.locked_until = None
+    db.session.commit()
     return 0
 
 
-def _record_fail(key: str):
-    rec = _FAILED_LOGINS.get(key) or {"count": 0, "locked_until": 0}
-    rec["count"] += 1
-    if rec["count"] >= _MAX_FAILS:
-        rec["locked_until"] = time.time() + _LOCK_SECONDS
-    _FAILED_LOGINS[key] = rec
+def _record_fail(key: str) -> int:
+    rec = LoginAttempt.query.filter_by(key=key).first()
+    if not rec:
+        rec = LoginAttempt(key=key, fail_count=0)
+        db.session.add(rec)
+    rec.fail_count = (rec.fail_count or 0) + 1
+    if rec.fail_count >= _MAX_FAILS:
+        rec.locked_until = datetime.now(timezone.utc) + timedelta(seconds=_LOCK_SECONDS)
+    db.session.commit()
+    return max(0, _MAX_FAILS - rec.fail_count)
 
 
-def _clear_fail(key: str):
-    _FAILED_LOGINS.pop(key, None)
+def _clear_fail(key: str) -> None:
+    rec = LoginAttempt.query.filter_by(key=key).first()
+    if rec:
+        db.session.delete(rec)
+        db.session.commit()
 
 
 def _is_strong_password(pw: str) -> bool:
@@ -114,8 +128,7 @@ def login():
         user = User.query.filter_by(phone=identifier).first()
 
     if not user or not verify_password(user.password_hash, password):
-        _record_fail(key)
-        remaining = max(0, _MAX_FAILS - (_FAILED_LOGINS.get(key, {}).get("count", 0)))
+        remaining = _record_fail(key)
         msg = "Invalid email/phone or password."
         if remaining == 0:
             msg = "Account temporarily locked for 15 minutes after 5 failed attempts."
