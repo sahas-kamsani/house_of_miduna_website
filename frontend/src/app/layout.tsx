@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import CartDrawer from "@/components/CartDrawer";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import PageTracker from "@/components/PageTracker";
+import WhitespaceAura from "@/components/WhitespaceAura";
 
 export const metadata: Metadata = {
   title: "House of Midhuna | Dress Your Confidence",
@@ -52,10 +53,11 @@ export default function RootLayout({
         ) : null}
       </head>
       <body className="min-h-screen flex flex-col bg-[#fbfaf7] text-[#2c2724]">
+        <WhitespaceAura />
         <AppProvider>
           <PageTracker />
           <Header />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 relative z-[3]">{children}</main>
           <Footer />
           <CartDrawer />
           <FloatingWhatsApp />

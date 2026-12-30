@@ -195,3 +195,112 @@ html.motion .animate-soft-pulse {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--gold);
 }
+
+/* ==================== INTERACTIVE WHITE-SPACE SILK AURA & SPARKLE TRAIL ==================== */
+#hom-aura-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+
+html:not(.motion) #hom-aura-canvas {
+  opacity: 0;
+}
+
+.hom-cursor-aura {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 360px;
+  height: 360px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(199, 154, 82, 0.18) 0%,
+    rgba(168, 90, 99, 0.08) 40%,
+    transparent 72%
+  );
+  filter: blur(24px);
+  transition: opacity 0.45s ease;
+}
+
+html.motion .hom-cursor-aura.visible {
+  opacity: 1;
+}
+
+/* Subtle Gold Sparkle Dust Trail (keeps normal system cursor with no circles) */
+.hom-cursor-spark {
+  display: none;
+}
+
+@keyframes homSparkFade {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 14px)) scale(0.15);
+  }
+}
+
+@media (pointer: fine) {
+  html.motion .hom-cursor-spark {
+    display: block;
+    position: fixed;
+    pointer-events: none;
+    z-index: 9998;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, #e7cda0 45%, var(--gold) 100%);
+    box-shadow: 0 0 8px rgba(199, 154, 82, 0.85);
+    animation: homSparkFade 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  }
+}
+
+/* Interactive Card Hover Spotlight */
+.hom-spotlight,
+article.group {
+  --mx: 50%;
+  --my: 50%;
+  position: relative;
+}
+
+.hom-spotlight::after,
+article.group .hom-card-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: inherit;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(
+    280px circle at var(--mx) var(--my),
+    rgba(199, 154, 82, 0.24),
+    transparent 62%
+  );
+}
+
+.hom-spotlight:hover::after,
+article.group:hover .hom-card-media::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hom-aura-canvas,
+  .hom-cursor-aura,
+  .hom-cursor-spark {
+    display: none !important;
+  }
+}

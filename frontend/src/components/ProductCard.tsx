@@ -27,7 +27,7 @@ export default function ProductCard({ product }: { product: Product }) {
 
   return (
     <article className="group flex flex-col">
-      <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#eee7dc]">
+      <div className="hom-card-media relative aspect-[3/4] overflow-hidden rounded-xl bg-[#eee7dc]">
         <Link href={`/product/${product.slug}`} className="block w-full h-full">
           <img
             src={product.primary_image}

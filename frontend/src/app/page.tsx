@@ -229,7 +229,7 @@ export default function HomePage() {
           </div>
 
           <div className="lg:col-span-5 flex flex-col items-center lg:items-end hom-hero-enter-delay">
-            <div className="relative w-full max-w-[440px] aspect-square rounded-[22px] bg-white border border-[#dfd9cf] shadow-[0_22px_55px_rgba(78,58,45,0.1)] grid place-items-center p-6 overflow-hidden">
+            <div className="hom-spotlight logo-frame relative w-full max-w-[440px] aspect-square rounded-[22px] bg-white border border-[#dfd9cf] shadow-[0_22px_55px_rgba(78,58,45,0.1)] grid place-items-center p-6 overflow-hidden transition-shadow duration-300 hover:shadow-[0_28px_65px_rgba(121,21,42,0.16)]">
               <img
                 src={siteContent?.hero_image || "/images/logo.png"}
                 alt="House of Midhuna emblem"
@@ -279,7 +279,7 @@ export default function HomePage() {
             <Link
               key={card.num}
               href={card.href}
-              className={`group relative h-[320px] rounded-[18px] overflow-hidden text-white p-6 flex flex-col justify-end transition-all duration-500 hover:-translate-y-1.5 shadow-[0_14px_34px_rgba(48,25,20,0.12)] ${card.bg}`}
+              className={`hom-spotlight category-card group relative h-[320px] rounded-[18px] overflow-hidden text-white p-6 flex flex-col justify-end transition-all duration-500 hover:-translate-y-1.5 shadow-[0_14px_34px_rgba(48,25,20,0.12)] ${card.bg}`}
             >
               <img
                 src={dynamicImg}

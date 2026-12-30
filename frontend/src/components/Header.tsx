@@ -25,12 +25,16 @@ export default function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
   const [logoUrl, setLogoUrl] = useState("/images/logo.png");
+  const [announcementText, setAnnouncementText] = useState("Delivery across India · 10–15 days · Sarees · Dresses · Frocks · Pre-Orders");
+  const [whatsappNum, setWhatsappNum] = useState("919398062893");
 
   useEffect(() => {
     fetch("/api/content")
       .then((r) => r.json())
       .then((d) => {
         if (d?.content?.logo_url) setLogoUrl(d.content.logo_url);
+        if (d?.content?.announcement_text) setAnnouncementText(d.content.announcement_text);
+        if (d?.content?.whatsapp_number) setWhatsappNum(d.content.whatsapp_number);
       })
       .catch(() => {});
   }, []);
@@ -67,14 +71,12 @@ export default function Header() {
 
   return (
     <>
-      {/* Exact Top Bar */}
+      {/* Exact Top Bar (CMS-editable) */}
       <div className="bg-[#45151d] text-white text-[11px] sm:text-[12px] tracking-[0.6px] h-9 flex items-center justify-center gap-3 sm:gap-5 px-4 overflow-hidden whitespace-nowrap">
-        <span>Delivery across India · 10–15 days</span>
-        <span className="w-1 h-1 rounded-full bg-white/50 hidden sm:inline-block" />
-        <span className="hidden sm:inline">Sarees · Dresses · Frocks · Ethnic · Western</span>
+        <span>{announcementText}</span>
         <span className="w-1 h-1 rounded-full bg-white/50 hidden md:inline-block" />
         <a
-          href="https://wa.me/919398062893"
+          href={`https://wa.me/${whatsappNum}`}
           target="_blank"
           rel="noopener noreferrer"
           className="underline decoration-white/40 underline-offset-4 hover:text-[#e7cda0] transition-colors hidden md:inline"
