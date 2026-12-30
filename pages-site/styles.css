@@ -329,6 +329,30 @@ table.adm th{background:var(--off);font-size:9.5px;text-transform:uppercase;lett
 .logo-frame{transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s ease}
 .logo-frame:hover{box-shadow:0 28px 65px rgba(121,21,42,.16)}
 
+/* Interactive White-Space Silk Aura & Floating Gold Particle Canvas */
+#hom-aura-canvas{
+  position:fixed;inset:0;width:100vw;height:100vh;
+  pointer-events:none;z-index:2;opacity:1;
+  transition:opacity .35s ease;
+}
+html:not(.motion) #hom-aura-canvas{opacity:0}
+
+.hom-cursor-aura{
+  position:fixed;left:0;top:0;width:360px;height:360px;
+  transform:translate(-50%,-50%);border-radius:50%;
+  pointer-events:none;z-index:1;opacity:0;
+  background:radial-gradient(circle,rgba(199,154,82,.20) 0%,rgba(168,90,99,.10) 38%,transparent 70%);
+  filter:blur(22px);
+  transition:opacity .45s ease;
+}
+html.motion .hom-cursor-aura.visible{opacity:1}
+
+/* Ensure sections keep natural stacking while canvas glimmers lightly above white spaces */
+main section{position:relative;z-index:1}
+main section > *{position:relative;z-index:3}
+.site-header{z-index:50}
+.hero-ornament{z-index:0 !important}
+
 /* Everywhere Animated Luxury Cursor (desktop mouse only) */
 .hom-cursor-dot,.hom-cursor-ring,.hom-cursor-spark,.hom-cursor-ripple{display:none}
 @keyframes homCursorSpin{

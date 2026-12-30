@@ -551,6 +551,138 @@ document.getElementById("open-admin-mobile")?.addEventListener("click", () => {
   document.getElementById("admin-modal").hidden = false;
 });
 
+// Interactive White-Space Silk Aura & Gold-Petal Particle Canvas
+(function initWhitespaceAura() {
+  const canvas = document.getElementById("hom-aura-canvas");
+  const aura = document.getElementById("hom-cursor-aura");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  let w = window.innerWidth, h = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  const mouse = { x: -999, y: -999, active: false };
+  let ax = -999, ay = -999;
+
+  // Ambient floating silk/gold dust particles across open spaces
+  const COUNT = Math.min(48, Math.max(24, Math.floor((w * h) / 30000)));
+  const particles = Array.from({ length: COUNT }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    vx: (Math.random() - 0.5) * 0.35,
+    vy: (Math.random() - 0.5) * 0.35 - 0.08,
+    r: 1.5 + Math.random() * 2.8,
+    hue: Math.random() > 0.35 ? "rgba(199,154,82," : "rgba(121,21,42,",
+    alpha: 0.16 + Math.random() * 0.32,
+  }));
+
+  // Burst sparkles spawned smoothly as cursor glides through white space
+  const bursts = [];
+  let lastBurst = 0;
+
+  window.addEventListener("mousemove", (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+    if (aura) aura.classList.add("visible");
+
+    const now = performance.now();
+    if (document.documentElement.classList.contains("motion") && now - lastBurst > 28) {
+      lastBurst = now;
+      bursts.push({
+        x: e.clientX + (Math.random() - 0.5) * 18,
+        y: e.clientY + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: -0.4 - Math.random() * 0.8,
+        r: 2 + Math.random() * 3.2,
+        life: 1,
+        color: Math.random() > 0.3 ? "199,154,82" : "168,90,99",
+      });
+      if (bursts.length > 70) bursts.shift();
+    }
+  }, { passive: true });
+
+  document.addEventListener("mouseleave", () => {
+    mouse.active = false;
+    if (aura) aura.classList.remove("visible");
+  });
+
+  function frame() {
+    ctx.clearRect(0, 0, w, h);
+    const motionOn = document.documentElement.classList.contains("motion");
+    if (motionOn) {
+      // Smoothly glide warm radial silk aura
+      if (aura && mouse.active) {
+        ax += (mouse.x - ax) * 0.1;
+        ay += (mouse.y - ay) * 0.1;
+        aura.style.left = ax + "px";
+        aura.style.top = ay + "px";
+      }
+
+      // Draw & softly connect floating particles near cursor
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < -10) p.x = w + 10;
+        if (p.x > w + 10) p.x = -10;
+        if (p.y < -10) p.y = h + 10;
+        if (p.y > h + 10) p.y = -10;
+
+        if (mouse.active) {
+          const dx = mouse.x - p.x;
+          const dy = mouse.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          // Delicate orbital swirl / glow when cursor enters nearby white space
+          if (dist < 170 && dist > 1) {
+            const pull = (1 - dist / 170) * 0.45;
+            p.x += (-dy / dist) * pull * 1.1;
+            p.y += (dx / dist) * pull * 1.1;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(mouse.x, mouse.y);
+            ctx.strokeStyle = `rgba(199,154,82,${(1 - dist / 170) * 0.18})`;
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `${p.hue}${p.alpha})`;
+        ctx.fill();
+      }
+
+      // Draw glowing gold/rose sparkles gliding behind cursor
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life -= 0.022;
+        if (b.life <= 0) {
+          bursts.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r * b.life, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${b.color},${b.life * 0.62})`;
+        ctx.fill();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
 // Everywhere Animated Luxury Cursor: rotating gold halo + sparkle trail + click ripple
 if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
   const dot = document.getElementById("hom-cursor-dot");
