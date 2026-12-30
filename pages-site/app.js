@@ -23,7 +23,7 @@ const DEFAULT_CONTENT = {
   cta_title: "Dress Your Confidence",
   cta_lead: "Order directly on this site or message us on WhatsApp for personal styling.",
   whatsapp: "919398062893",
-  email: "houseofmidhuna@gmail.com",
+  email: "varshitha@houseofmidhuna.com",
   logo_url: "assets/logo.png",
   hero_image: "assets/logo.png",
   cat1_image: "assets/saree-kanjeevaram.jpg",
@@ -476,49 +476,17 @@ document.getElementById("apply-coupon").addEventListener("click", () => {
 function openCheckout() {
   if (!cart.length) { toast("Add an item to your bag first"); return; }
   document.getElementById("cart-drawer").hidden = true;
-  document.getElementById("checkout-confirm").hidden = true;
-  document.getElementById("checkout-form").hidden = false;
-  const t = getTotals();
-  document.getElementById("checkout-summary").innerHTML = `
-    <div><strong>Items:</strong> ${cart.map((i) => `${i.name} (${i.size}) ×${i.qty}`).join(", ")}</div>
-    <div><strong>Order Total:</strong> ${inr(t.total)} · <strong>Payable Now:</strong> ${inr(t.payableNow)}</div>
-    <div>Estimated Delivery: <strong>10–15 business days</strong></div>`;
+  const lines = cart.map(i => `${i.name} (${i.size}) ×${i.qty}`);
+  const total = inr(getTotals().total);
+  const summary = [...lines, `Estimated total: ${total}`].join("\n");
+  document.getElementById("checkout-summary").textContent = summary;
+  const message = "Hello Varshitha, please confirm my order request:\n" + summary;
+  document.getElementById("request-wa").href = waUrl(message);
+  document.getElementById("request-email").href =
+    `mailto:varshitha@houseofmidhuna.com?subject=Order%20request&body=${encodeURIComponent(message)}`;
   document.getElementById("checkout-modal").hidden = false;
 }
 document.getElementById("open-checkout-btn").addEventListener("click", openCheckout);
-document.getElementById("checkout-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const t = getTotals();
-  const ordNo = "HOM-2026-" + Math.floor(2000 + Math.random() * 7999);
-  const isCod = fd.get("method") === "COD";
-  const newOrder = {
-    id: ordNo,
-    source: "WEBSITE",
-    name: fd.get("name"),
-    total: t.total + (isCod ? 49 : 0),
-    paid: isCod ? 0 : t.payableNow,
-    status: cart.some((i) => i.isPreorder) ? "Pre-Order Waiting" : "Confirmed",
-    items: cart.map((i) => `${i.name} (${i.size}) ×${i.qty}`).join(", "),
-    eta: "10–15 business days",
-    courier: "Shiprocket (AWB assigned soon)",
-  };
-  orders = [newOrder, ...orders];
-  saveLS("hom_pg_orders", orders);
-  cart = [];
-  appliedCoupon = "";
-  saveLS("hom_pg_cart", cart);
-  saveLS("hom_pg_coupon", "");
-  updateCounts();
-  renderCart();
-  document.getElementById("checkout-form").hidden = true;
-  const box = document.getElementById("checkout-confirm");
-  box.hidden = false;
-  box.innerHTML = `<strong>✓ Order Confirmed: ${ordNo}</strong><p>Thank you, ${newOrder.name}! Total: ${inr(newOrder.total)} · Paid: ${inr(newOrder.paid)}.</p>
-    <p class="tiny">To complete real payment &amp; dispatch via WhatsApp:</p>
-    <a class="btn btn-wa full" href="${waUrl(`Hi House of Midhuna, confirming order ${ordNo}:\n${newOrder.items}\nTotal: ${inr(newOrder.total)}\nShip to: ${fd.get("line1")}, ${fd.get("city")} - ${fd.get("pincode")}`)}" target="_blank" rel="noopener">Confirm Order on WhatsApp</a>`;
-  toast(`Order ${ordNo} placed!`);
-});
 
 // Track Order
 document.getElementById("track-form").addEventListener("submit", (e) => {
