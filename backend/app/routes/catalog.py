@@ -3,6 +3,7 @@ from sqlalchemy import or_
 from app.auth_utils import optional_auth
 from app.extensions import db
 from app.models import Category, Order, OrderItem, Product, Review
+from app.services.payments import payment_mode
 from app.services.whatsapp import build_product_order_message, build_whatsapp_url
 
 catalog_bp = Blueprint("catalog", __name__)
@@ -10,6 +11,13 @@ catalog_bp = Blueprint("catalog", __name__)
 
 @catalog_bp.get("/storefront/config")
 def storefront_config():
+    is_production = current_app.config.get("FLASK_ENV") == "production"
+    configured_key_id = current_app.config.get("RAZORPAY_KEY_ID") or ""
+    client_key_id = (
+        configured_key_id
+        if not is_production or payment_mode() == "live"
+        else None
+    )
     return jsonify(
         {
             "brand_name": "House of Midhuna",
@@ -21,8 +29,8 @@ def storefront_config():
             "youtube_url": current_app.config["YOUTUBE_URL"],
             "delivery_window": "10–15 days",
             "free_shipping_threshold": 3999,
-            "payments_mode": "live" if current_app.config["RAZORPAY_KEY_ID"] else "test_simulation",
-            "razorpay_key_id": current_app.config["RAZORPAY_KEY_ID"] or "rzp_test_hom_demo",
+            "payments_mode": payment_mode(),
+            "razorpay_key_id": client_key_id or (None if is_production else "rzp_test_hom_demo"),
         }
     )
 

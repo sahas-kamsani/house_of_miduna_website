@@ -5,7 +5,7 @@ from app.models import AnalyticsEvent, Order
 from app.services.inventory import deduct_order_inventory
 from app.services.notifications import send_notification
 from app.services.order_utils import append_order_history, build_customer_status_update
-from app.services.payments import verify_webhook_signature
+from app.services.payments import payment_mode, verify_webhook_signature
 
 webhooks_bp = Blueprint("webhooks", __name__)
 
@@ -17,6 +17,9 @@ def razorpay_webhook():
     Ensures paid orders are confirmed and inventory is deducted even if the
     customer closes their browser tab before the client calls /verify-payment.
     """
+    if current_app.config.get("FLASK_ENV") == "production" and payment_mode() != "live":
+        return jsonify({"error": "Live Razorpay credentials are not configured."}), 503
+
     if not (current_app.config.get("RAZORPAY_WEBHOOK_SECRET") or "").strip():
         return jsonify({"error": "Razorpay webhook secret is not configured."}), 503
 
@@ -38,6 +41,11 @@ def razorpay_webhook():
     order_entity = (payload.get("payload") or {}).get("order", {}).get("entity") or {}
     rzp_order_id = payment_entity.get("order_id") or order_entity.get("id") or ""
     rzp_payment_id = payment_entity.get("id") or ""
+
+    if current_app.config.get("FLASK_ENV") == "production" and (
+        rzp_order_id.startswith("order_sim_") or rzp_payment_id.startswith("pay_sim_")
+    ):
+        return jsonify({"error": "Simulated payment identifiers are not accepted in production."}), 400
 
     if not rzp_order_id:
         return jsonify({"received": True, "status": "no_order_id"}), 200

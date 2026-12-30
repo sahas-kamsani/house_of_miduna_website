@@ -1,3 +1,4 @@
+import click
 from flask import Flask, jsonify
 from flask_cors import CORS
 from sqlalchemy import inspect, text
@@ -45,6 +46,34 @@ def create_app(test_config: dict | None = None):
     db.init_app(app)
     migrate.init_app(app, db)
 
+    @app.cli.command("create-admin")
+    def create_admin_command():
+        """Create the initial admin account without loading demo seed data."""
+        from app.auth_utils import hash_password
+        from app.models import User
+
+        email = click.prompt("Admin email").strip().lower()
+        full_name = click.prompt("Admin full name").strip()
+        password = click.prompt(
+            "Admin password", hide_input=True, confirmation_prompt=True
+        )
+        if not email or "@" not in email or not full_name:
+            raise click.ClickException("A valid email and non-empty full name are required.")
+        if len(password) < 14:
+            raise click.ClickException("Admin password must contain at least 14 characters.")
+        if User.query.filter_by(email=email).first():
+            raise click.ClickException("An account with that email already exists.")
+
+        admin = User(
+            email=email,
+            full_name=full_name,
+            password_hash=hash_password(password),
+            role="admin",
+        )
+        db.session.add(admin)
+        db.session.commit()
+        click.echo(f"Admin account created for {email}.")
+
     # Register blueprints
     from app.routes.auth import auth_bp
     from app.routes.catalog import catalog_bp
@@ -69,13 +98,14 @@ def create_app(test_config: dict | None = None):
     @app.get("/api/health")
     def health():
         from app.services.storage import is_cloud_storage_enabled
+        from app.services.payments import payment_mode
 
         return jsonify({
             "status": "ok",
             "brand": "House of Midhuna",
             "stack": "Python Flask + SQLAlchemy + Alembic + Next.js",
             "env": app.config.get("FLASK_ENV", "development"),
-            "payments_mode": "live" if app.config["RAZORPAY_KEY_ID"] else "test_simulation",
+            "payments_mode": payment_mode(),
             "shipping_mode": "shiprocket_live" if app.config["SHIPROCKET_EMAIL"] else "simulated",
             "storage_mode": "s3_r2" if is_cloud_storage_enabled() else "local_disk",
         })

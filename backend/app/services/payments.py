@@ -5,6 +5,23 @@ import requests
 from flask import current_app
 
 
+class PaymentServiceError(RuntimeError):
+    """Raised when a required payment-provider operation cannot be completed."""
+
+
+def _simulation_allowed() -> bool:
+    return current_app.config.get("FLASK_ENV") != "production"
+
+
+def payment_mode() -> str:
+    auth = _razorpay_auth()
+    if auth and auth[0].startswith("rzp_live_"):
+        return "live"
+    if auth:
+        return "test"
+    return "unavailable" if not _simulation_allowed() else "test_simulation"
+
+
 def _razorpay_auth():
     key_id = current_app.config.get("RAZORPAY_KEY_ID")
     key_secret = current_app.config.get("RAZORPAY_KEY_SECRET")
@@ -16,6 +33,8 @@ def _razorpay_auth():
 def create_payment_order(amount_inr: float, receipt: str, notes: dict | None = None):
     paise = int(round(amount_inr * 100))
     auth = _razorpay_auth()
+    if not _simulation_allowed() and (not auth or not auth[0].startswith("rzp_live_")):
+        raise PaymentServiceError("Live Razorpay credentials are required for production payments.")
     if auth:
         try:
             res = requests.post(
@@ -31,16 +50,24 @@ def create_payment_order(amount_inr: float, receipt: str, notes: dict | None = N
             )
             if res.ok:
                 data = res.json()
+                order_id = data.get("id")
+                if not order_id:
+                    raise ValueError("Razorpay order response did not contain an order ID.")
                 return {
                     "provider": "razorpay",
                     "mode": "live",
                     "key_id": auth[0],
-                    "razorpay_order_id": data["id"],
+                    "razorpay_order_id": order_id,
                     "amount_paise": paise,
                     "currency": "INR",
                 }
-        except Exception:
-            pass
+            raise PaymentServiceError("Razorpay could not create the payment order.")
+        except Exception as exc:
+            if not _simulation_allowed():
+                raise PaymentServiceError("Razorpay could not create the payment order.") from exc
+
+    if not _simulation_allowed():
+        raise PaymentServiceError("Razorpay credentials are required for production payments.")
 
     # Built-in simulation mode when Razorpay keys are not yet configured
     return {
@@ -55,8 +82,15 @@ def create_payment_order(amount_inr: float, receipt: str, notes: dict | None = N
 
 def verify_payment_signature(order_id: str, payment_id: str, signature: str) -> bool:
     auth = _razorpay_auth()
-    if not auth or order_id.startswith("order_sim_"):
+    is_simulated = order_id.startswith("order_sim_") or payment_id.startswith("pay_sim_")
+    if is_simulated:
+        return _simulation_allowed() and bool(order_id and payment_id)
+    if not auth:
+        if not _simulation_allowed():
+            return False
         return bool(order_id and payment_id)
+    if not _simulation_allowed() and not auth[0].startswith("rzp_live_"):
+        return False
     secret = auth[1].encode("utf-8")
     body = f"{order_id}|{payment_id}".encode("utf-8")
     expected = hmac.new(secret, body, hashlib.sha256).hexdigest()
@@ -77,6 +111,13 @@ def verify_webhook_signature(raw_body: bytes, signature: str) -> bool:
 def initiate_refund(payment_id: str, amount_inr: float, reason: str = "Customer cancellation"):
     auth = _razorpay_auth()
     paise = int(round(amount_inr * 100))
+    if not _simulation_allowed() and (
+        not auth
+        or not auth[0].startswith("rzp_live_")
+        or not payment_id
+        or payment_id.startswith("pay_sim_")
+    ):
+        raise PaymentServiceError("A valid Razorpay payment and production credentials are required for refunds.")
     if auth and payment_id and not payment_id.startswith("pay_sim_"):
         try:
             res = requests.post(
@@ -101,6 +142,8 @@ def initiate_refund(payment_id: str, amount_inr: float, reason: str = "Customer 
 def create_balance_payment_link(order_number: str, amount_inr: float, customer_name: str, email: str, phone: str):
     auth = _razorpay_auth()
     paise = int(round(amount_inr * 100))
+    if not _simulation_allowed() and (not auth or not auth[0].startswith("rzp_live_")):
+        raise PaymentServiceError("Razorpay credentials are required to create a production payment link.")
     if auth:
         try:
             res = requests.post(
@@ -122,8 +165,15 @@ def create_balance_payment_link(order_number: str, amount_inr: float, customer_n
             )
             if res.ok:
                 data = res.json()
-                return data.get("short_url")
-        except Exception:
-            pass
+                short_url = data.get("short_url")
+                if short_url:
+                    return short_url
+            if not _simulation_allowed():
+                raise PaymentServiceError("Razorpay could not create the balance payment link.")
+        except Exception as exc:
+            if not _simulation_allowed():
+                raise PaymentServiceError("Razorpay could not create the balance payment link.") from exc
+    if not _simulation_allowed():
+        raise PaymentServiceError("Razorpay could not create the balance payment link.")
     frontend_url = current_app.config.get("FRONTEND_URL", "http://localhost:3000")
     return f"{frontend_url}/track-order?order={order_number}&pay_balance={int(round(amount_inr))}"

@@ -1,0 +1,19 @@
+[Unit]
+Description=House of Midhuna Flask API
+After=network.target
+
+[Service]
+Type=simple
+User=homapp
+Group=homapp
+WorkingDirectory=/var/www/houseofmidhuna/backend
+EnvironmentFile=/etc/houseofmidhuna/backend.env
+ExecStart=/var/www/houseofmidhuna/backend/.venv/bin/gunicorn --workers 2 --threads 4 --bind 127.0.0.1:5001 --timeout 120 "app:create_app()"
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

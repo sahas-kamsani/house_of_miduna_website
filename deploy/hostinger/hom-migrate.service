@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply House of Midhuna database migrations
+After=network.target
+
+[Service]
+Type=oneshot
+User=homapp
+Group=homapp
+WorkingDirectory=/var/www/houseofmidhuna/backend
+EnvironmentFile=/etc/houseofmidhuna/backend.env
+Environment=FLASK_APP=run.py
+ExecStart=/var/www/houseofmidhuna/backend/.venv/bin/flask db upgrade

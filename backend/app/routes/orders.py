@@ -18,7 +18,7 @@ from app.services.order_utils import (
     build_customer_status_update,
     generate_order_number,
 )
-from app.services.payments import create_payment_order, verify_payment_signature
+from app.services.payments import PaymentServiceError, create_payment_order, verify_payment_signature
 from app.services.shipping import check_pincode_serviceability
 
 orders_bp = Blueprint("orders", __name__)
@@ -277,11 +277,15 @@ def create_order():
             )
         )
     else:
-        payment_payload = create_payment_order(
-            payable_now,
-            receipt=order.order_number,
-            notes={"order_number": order.order_number, "email": email},
-        )
+        try:
+            payment_payload = create_payment_order(
+                payable_now,
+                receipt=order.order_number,
+                notes={"order_number": order.order_number, "email": email},
+            )
+        except PaymentServiceError:
+            db.session.rollback()
+            return jsonify({"error": "Online payment is temporarily unavailable. Please try again later."}), 503
         order.razorpay_order_id = payment_payload["razorpay_order_id"]
         append_order_history(
             order,
@@ -333,6 +337,9 @@ def verify_order_payment(order_number: str):
     rzp_order_id = data.get("razorpay_order_id") or order.razorpay_order_id or ""
     rzp_payment_id = data.get("razorpay_payment_id") or ""
     signature = data.get("razorpay_signature") or ""
+
+    if not order.razorpay_order_id or rzp_order_id != order.razorpay_order_id:
+        return jsonify({"error": "Payment order does not match this order."}), 400
 
     if not verify_payment_signature(rzp_order_id, rzp_payment_id, signature):
         return jsonify({"error": "Payment signature verification failed."}), 400

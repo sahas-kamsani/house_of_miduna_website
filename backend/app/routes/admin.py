@@ -39,7 +39,7 @@ from app.services.order_utils import (
     build_customer_status_update,
     generate_order_number,
 )
-from app.services.payments import create_balance_payment_link, initiate_refund
+from app.services.payments import PaymentServiceError, create_balance_payment_link, initiate_refund
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -905,13 +905,16 @@ def admin_generate_balance_link(order_id: int):
     if order.balance_due <= 0:
         return jsonify({"error": "No balance due on this order."}), 400
     actor = g.current_user.email if getattr(g, "current_user", None) else "admin"
-    link = create_balance_payment_link(
-        order.order_number,
-        order.balance_due,
-        order.customer_name,
-        order.guest_email or "",
-        order.guest_phone or "",
-    )
+    try:
+        link = create_balance_payment_link(
+            order.order_number,
+            order.balance_due,
+            order.customer_name,
+            order.guest_email or "",
+            order.guest_phone or "",
+        )
+    except PaymentServiceError:
+        return jsonify({"error": "Razorpay could not create the payment link. Please try again later."}), 503
     order.balance_payment_link = link
     append_order_history(
         order,
@@ -937,7 +940,10 @@ def admin_refund_order(order_id: int):
     if amount <= 0:
         return jsonify({"error": "Refund amount must be greater than 0."}), 400
 
-    res = initiate_refund(order.razorpay_payment_id or "", amount, reason)
+    try:
+        res = initiate_refund(order.razorpay_payment_id or "", amount, reason)
+    except PaymentServiceError:
+        return jsonify({"error": "Razorpay could not process the refund. Please try again later."}), 503
     if not res.get("success"):
         return jsonify({"error": res.get("error", "Refund failed")}), 400
 

@@ -1,0 +1,20 @@
+[Unit]
+Description=House of Midhuna Next.js frontend
+After=network.target hom-backend.service
+
+[Service]
+Type=simple
+User=homapp
+Group=homapp
+WorkingDirectory=/var/www/houseofmidhuna/frontend
+Environment=NODE_ENV=production
+Environment=PORT=3000
+ExecStart=/usr/bin/npm run start -- --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
