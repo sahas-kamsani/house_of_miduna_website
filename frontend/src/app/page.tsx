@@ -273,14 +273,16 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {CATEGORY_CARDS.map((card) => (
+          {CATEGORY_CARDS.map((card, idx) => {
+            const dynamicImg = siteContent?.[`cat${idx + 1}_image`] || card.img;
+            return (
             <Link
               key={card.num}
               href={card.href}
               className={`group relative h-[320px] rounded-[18px] overflow-hidden text-white p-6 flex flex-col justify-end transition-all duration-500 hover:-translate-y-1.5 shadow-[0_14px_34px_rgba(48,25,20,0.12)] ${card.bg}`}
             >
               <img
-                src={card.img}
+                src={dynamicImg}
                 alt={card.title}
                 className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:scale-105 group-hover:opacity-80 transition-all duration-700"
               />
@@ -295,7 +297,8 @@ export default function HomePage() {
                 {card.desc}
               </p>
             </Link>
-          ))}
+            );
+          })}
         </div>
         </div>
       </section>
@@ -391,11 +394,11 @@ export default function HomePage() {
                   className="group relative w-full h-full block"
                 >
                   <img
-                    src="https://i.ytimg.com/vi/Jkh462sY4P0/hqdefault.jpg"
+                    src={siteContent?.yt_thumb_image || "https://i.ytimg.com/vi/Jkh462sY4P0/hqdefault.jpg"}
                     onError={(e) => {
                       const img = e.currentTarget as HTMLImageElement;
                       img.onerror = null;
-                      img.src = "/images/saree-kanjeevaram.jpg";
+                      img.src = "/images/hom-red-lotus-front.jpg";
                     }}
                     alt="My Journey — How I landed as Data Engineer"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
@@ -435,7 +438,7 @@ export default function HomePage() {
           {/* Channel Card */}
           <aside className="lg:col-span-4 bg-[#f6f3ec] border border-[#e8e2d8] rounded-2xl p-7 text-center flex flex-col items-center justify-center">
             <img
-              src="/images/logo.png"
+              src={siteContent?.yt_avatar_image || "/images/logo.png"}
               alt="Varshithagoud YouTube"
               className="w-24 h-24 rounded-full object-contain bg-white border-2 border-[#c79a52] p-1 shadow-md mb-4"
             />
@@ -622,7 +625,7 @@ export default function HomePage() {
             href="/product/vermilion-red-lotus-paithani-frock"
             className="group relative md:col-span-2 md:row-span-2 rounded-2xl overflow-hidden bg-[#8b3038] min-h-[320px]"
           >
-            <img src="/images/hom-red-lotus-front.jpg" alt="Style" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
+            <img src={siteContent?.lookbook1_image || "/images/hom-red-lotus-front.jpg"} alt="Style" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#2c1116]/70 via-transparent to-transparent" />
             <span className="absolute bottom-5 left-5 text-white font-serif-display text-2xl">
               <b className="block font-sans text-[9px] tracking-[2px] text-[#e7cda0]">01</b> Heritage Red Lotus
@@ -632,7 +635,7 @@ export default function HomePage() {
             href="/product/forest-green-lotus-paithani-frock"
             className="group relative rounded-2xl overflow-hidden bg-[#5a1d28] min-h-[250px]"
           >
-            <img src="/images/hom-forest-lotus-flare.jpg" alt="Glow" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
+            <img src={siteContent?.lookbook2_image || "/images/hom-forest-lotus-flare.jpg"} alt="Glow" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#2c1116]/70 via-transparent to-transparent" />
             <span className="absolute bottom-4 left-4 text-white font-serif-display text-xl">
               <b className="block font-sans text-[9px] tracking-[2px] text-[#e7cda0]">02</b> Forest Green Flare
@@ -642,7 +645,7 @@ export default function HomePage() {
             href="/product/lime-yellow-embroidered-gather-dress"
             className="group relative rounded-2xl overflow-hidden bg-[#bc8247] min-h-[250px]"
           >
-            <img src="/images/hom-lime-gather-flare.jpg" alt="Adventure" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
+            <img src={siteContent?.lookbook3_image || "/images/hom-lime-gather-flare.jpg"} alt="Adventure" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#2c1116]/70 via-transparent to-transparent" />
             <span className="absolute bottom-4 left-4 text-white font-serif-display text-xl">
               <b className="block font-sans text-[9px] tracking-[2px] text-[#e7cda0]">03</b> Sunlit Lime Gather
@@ -652,7 +655,7 @@ export default function HomePage() {
             href="/product/leaf-green-embroidered-gather-dress"
             className="group relative md:col-span-2 rounded-2xl overflow-hidden bg-[#baa58e] min-h-[250px]"
           >
-            <img src="/images/hom-leaf-gather-flare.jpg" alt="Fashion · Beauty · Travel" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
+            <img src={siteContent?.lookbook4_image || "/images/hom-leaf-gather-flare.jpg"} alt="Fashion · Beauty · Travel" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#2c1116]/70 via-transparent to-transparent" />
             <span className="absolute bottom-4 left-5 text-white font-serif-display text-2xl">
               <b className="block font-sans text-[9px] tracking-[2px] text-[#e7cda0]">04</b> Fashion · Beauty · Travel

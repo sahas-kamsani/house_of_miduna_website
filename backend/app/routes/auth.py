@@ -1,4 +1,6 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import re
+import time
 from flask import Blueprint, current_app, g, jsonify, request
 from app.auth_utils import (
     auth_required,
@@ -12,6 +14,49 @@ from app.models import Address, Order, User, WishlistItem
 from app.services.notifications import send_notification
 
 auth_bp = Blueprint("auth", __name__)
+
+# Strict login brute-force protection: 5 failures -> 15 min lockout
+_FAILED_LOGINS: dict[str, dict] = {}
+_MAX_FAILS = 5
+_LOCK_SECONDS = 15 * 60
+
+
+def _login_key(identifier: str) -> str:
+    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "local").split(",")[0].strip()
+    return f"{ip}:{identifier.lower()}"
+
+
+def _is_locked(key: str) -> int:
+    rec = _FAILED_LOGINS.get(key)
+    if not rec:
+        return 0
+    if rec.get("locked_until", 0) > time.time():
+        return int(rec["locked_until"] - time.time())
+    if rec.get("locked_until", 0) and rec["locked_until"] <= time.time():
+        _FAILED_LOGINS.pop(key, None)
+    return 0
+
+
+def _record_fail(key: str):
+    rec = _FAILED_LOGINS.get(key) or {"count": 0, "locked_until": 0}
+    rec["count"] += 1
+    if rec["count"] >= _MAX_FAILS:
+        rec["locked_until"] = time.time() + _LOCK_SECONDS
+    _FAILED_LOGINS[key] = rec
+
+
+def _clear_fail(key: str):
+    _FAILED_LOGINS.pop(key, None)
+
+
+def _is_strong_password(pw: str) -> bool:
+    return (
+        len(pw) >= 10
+        and bool(re.search(r"[A-Z]", pw))
+        and bool(re.search(r"[a-z]", pw))
+        and bool(re.search(r"\d", pw))
+        and bool(re.search(r"[^A-Za-z0-9]", pw))
+    )
 
 
 @auth_bp.post("/register")
@@ -58,17 +103,48 @@ def login():
     identifier = (data.get("email") or data.get("identifier") or "").strip().lower()
     password = data.get("password") or ""
 
+    key = _login_key(identifier)
+    wait = _is_locked(key)
+    if wait > 0:
+        mins = max(1, (wait + 59) // 60)
+        return jsonify({"error": f"Too many failed attempts. Try again in {mins} minute(s)."}), 429
+
     user = User.query.filter_by(email=identifier).first()
     if not user and identifier:
         user = User.query.filter_by(phone=identifier).first()
 
     if not user or not verify_password(user.password_hash, password):
-        return jsonify({"error": "Invalid email/phone or password."}), 401
+        _record_fail(key)
+        remaining = max(0, _MAX_FAILS - (_FAILED_LOGINS.get(key, {}).get("count", 0)))
+        msg = "Invalid email/phone or password."
+        if remaining == 0:
+            msg = "Account temporarily locked for 15 minutes after 5 failed attempts."
+        return jsonify({"error": msg}), 401
     if not user.is_active:
         return jsonify({"error": "This account is deactivated."}), 403
 
+    _clear_fail(key)
     token = create_access_token(user)
     return jsonify({"token": token, "user": user.to_dict()})
+
+
+@auth_bp.post("/change-password")
+@auth_required
+def change_password():
+    data = request.get_json(silent=True) or {}
+    current_pw = data.get("current_password") or ""
+    new_pw = data.get("new_password") or ""
+    user = g.current_user
+    if not verify_password(user.password_hash, current_pw):
+        return jsonify({"error": "Current password is incorrect."}), 400
+    if user.role == "admin" and not _is_strong_password(new_pw):
+        return jsonify({"error": "Admin password must be 10+ chars with uppercase, lowercase, number, and symbol."}), 400
+    if len(new_pw) < 6:
+        return jsonify({"error": "New password must be at least 6 characters."}), 400
+
+    user.password_hash = hash_password(new_pw)
+    db.session.commit()
+    return jsonify({"updated": True, "message": "Password updated successfully."})
 
 
 @auth_bp.post("/magic-link/request")

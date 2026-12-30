@@ -24,6 +24,16 @@ export default function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
+  const [logoUrl, setLogoUrl] = useState("/images/logo.png");
+
+  useEffect(() => {
+    fetch("/api/content")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.content?.logo_url) setLogoUrl(d.content.logo_url);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -85,7 +95,7 @@ export default function Header() {
           {/* Brand with Logo + Wordmark */}
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
             <img
-              src="/images/logo.png"
+              src={logoUrl}
               alt="House of Midhuna"
               className={`object-contain transition-all duration-300 ${
                 scrolled ? "h-12 w-12" : "h-14 w-14"
@@ -245,13 +255,15 @@ export default function Header() {
             >
               My Account &amp; Wishlist
             </Link>
-            <Link
-              href="/admin"
-              onClick={() => setMobileOpen(false)}
-              className="py-3 border-b border-[#e8e2d8] font-serif-display text-xl text-[#79152a]"
-            >
-              Admin Dashboard
-            </Link>
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="py-3 border-b border-[#e8e2d8] font-serif-display text-xl text-[#79152a]"
+              >
+                Admin Dashboard
+              </Link>
+            )}
             <a
               href={buildWhatsAppLink("Hi House of Midhuna, I'd like to order")}
               target="_blank"

@@ -847,6 +847,26 @@ def admin_reset_content():
     return jsonify({"content": reset_site_content()})
 
 
+@admin_bp.get("/security/status")
+@admin_required
+def admin_security_status():
+    cfg = current_app.config
+    return jsonify(
+        {
+            "admin_email": cfg.get("ADMIN_EMAIL"),
+            "password_policy": "10+ characters with uppercase, lowercase, number & symbol",
+            "brute_force_lockout": "5 failed attempts → 15 min lockout",
+            "integrations": {
+                "database": "postgresql" if "postgres" in cfg["SQLALCHEMY_DATABASE_URI"] else "sqlite_local",
+                "razorpay_live": bool(cfg.get("RAZORPAY_KEY_ID")),
+                "shiprocket_live": bool(cfg.get("SHIPROCKET_EMAIL")),
+                "smtp_live": bool(cfg.get("SMTP_HOST")),
+                "instagram_api_live": bool(cfg.get("INSTAGRAM_ACCESS_TOKEN")),
+            },
+        }
+    )
+
+
 # ---------- EXPORTS & BACKUP ----------
 @admin_bp.get("/export/orders.csv")
 @admin_required

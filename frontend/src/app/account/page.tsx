@@ -201,9 +201,8 @@ function AccountContent() {
             </div>
           )}
 
-          <div className="border-t border-[#e8e2d8] pt-4 text-[11px] text-[#756e67] space-y-1">
-            <p><strong>Demo Customer:</strong> ananya@example.com / Midhuna@123</p>
-            <p><strong>Demo Admin:</strong> admin@houseofmidhuna.com / MidhunaAdmin@2026</p>
+          <div className="border-t border-[#e8e2d8] pt-4 text-[11px] text-[#756e67] text-center">
+            <p>Shoppers can also use Guest Checkout or Email Magic Link.</p>
           </div>
         </div>
       </div>

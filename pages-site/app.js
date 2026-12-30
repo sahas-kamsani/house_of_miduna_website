@@ -24,6 +24,17 @@ const DEFAULT_CONTENT = {
   cta_lead: "Order directly on this site or message us on WhatsApp for personal styling.",
   whatsapp: "919398062893",
   email: "houseofmidhuna@gmail.com",
+  logo_url: "assets/logo.png",
+  hero_image: "assets/logo.png",
+  cat1_image: "assets/saree-kanjeevaram.jpg",
+  cat2_image: "assets/hom-lime-gather-front.jpg",
+  cat3_image: "assets/hom-red-lotus-front.jpg",
+  cat4_image: "assets/hom-forest-lotus-front.jpg",
+  look1_image: "assets/hom-red-lotus-front.jpg",
+  look2_image: "assets/hom-forest-lotus-flare.jpg",
+  look3_image: "assets/hom-lime-gather-flare.jpg",
+  look4_image: "assets/hom-leaf-gather-flare.jpg",
+  yt_avatar_image: "assets/logo.png",
 };
 const ALL_STD_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "Free Size"];
 
@@ -176,6 +187,14 @@ function applySiteContent() {
   set(".about-panel blockquote p", c.about_quote);
   set(".shop-cta h2", c.cta_title);
   set(".shop-cta p", c.cta_lead);
+  const setImg = (sel, src) => { document.querySelectorAll(sel).forEach((el) => { if (src) el.src = src; }); };
+  setImg(".brand-logo, .footer-logo, .contact-logo", c.logo_url);
+  setImg(".logo-frame img", c.hero_image);
+  setImg(".yt-avatar", c.yt_avatar_image);
+  const cats = document.querySelectorAll(".category-card img");
+  [c.cat1_image, c.cat2_image, c.cat3_image, c.cat4_image].forEach((src, i) => { if (cats[i] && src) cats[i].src = src; });
+  const looks = document.querySelectorAll(".lookbook-grid .look img");
+  [c.look1_image, c.look2_image, c.look3_image, c.look4_image].forEach((src, i) => { if (looks[i] && src) looks[i].src = src; });
   const track = document.querySelector(".strip-track");
   if (track && c.marquee) {
     const items = c.marquee.split(",").map((x) => x.trim()).filter(Boolean);
@@ -536,7 +555,60 @@ function renderAdmin() {
   </tbody></table>`;
   renderAdminProducts();
   renderAdminCmsFields();
+  renderAdminAssets();
 }
+
+const ASSET_SLOTS = [
+  ["logo_url", "Header & Footer Logo"],
+  ["hero_image", "Hero Emblem Image"],
+  ["cat1_image", "Category 01 (Sarees)"],
+  ["cat2_image", "Category 02 (Dresses)"],
+  ["cat3_image", "Category 03 (Frocks)"],
+  ["cat4_image", "Category 04 (Pre-Order)"],
+  ["look1_image", "Lookbook Tile 01"],
+  ["look2_image", "Lookbook Tile 02"],
+  ["look3_image", "Lookbook Tile 03"],
+  ["look4_image", "Lookbook Tile 04"],
+  ["yt_avatar_image", "YouTube Channel Avatar"],
+];
+function renderAdminAssets() {
+  const wrap = document.getElementById("adm-asset-slots");
+  if (!wrap) return;
+  wrap.innerHTML = ASSET_SLOTS.map(([k, lbl]) => `
+    <div class="adm-prod-item" style="flex-direction:column;align-items:stretch">
+      <div style="display:flex;gap:10px;align-items:center">
+        <img src="${siteContent[k] || "assets/logo.png"}" alt="${lbl}" />
+        <div class="meta"><strong>${lbl}</strong>
+          <label class="btn btn-ghost sm" style="margin-top:6px;width:auto">Upload Photo
+            <input type="file" accept="image/*" hidden onchange="uploadSlotAsset('${k}', this)" />
+          </label>
+        </div>
+      </div>
+      <input value="${String(siteContent[k] || "").replace(/"/g, "&quot;")}" onchange="saveSlotAsset('${k}', this.value)" style="margin-top:6px;height:34px;padding:0 10px;border:1px solid #ddd5ca;border-radius:8px;font-size:11px;background:#fff" />
+    </div>
+  `).join("");
+}
+window.saveSlotAsset = (key, val) => {
+  siteContent[key] = val.trim();
+  saveLS("hom_pg_content", siteContent);
+  applySiteContent();
+  renderAdminAssets();
+  toast("Asset updated live!");
+};
+window.uploadSlotAsset = (key, input) => {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => window.saveSlotAsset(key, reader.result);
+  reader.readAsDataURL(file);
+};
+document.getElementById("adm-assets-reset")?.addEventListener("click", () => {
+  ASSET_SLOTS.forEach(([k]) => { siteContent[k] = DEFAULT_CONTENT[k]; });
+  saveLS("hom_pg_content", siteContent);
+  applySiteContent();
+  renderAdminAssets();
+  toast("Default images restored!");
+});
 
 function renderAdminProducts() {
   document.getElementById("adm-prod-list").innerHTML = PRODUCTS.map((p) => `
@@ -727,6 +799,7 @@ document.querySelectorAll("[data-adm-tab]").forEach((btn) => {
     document.getElementById("adm-pane-orders").hidden = t !== "orders";
     document.getElementById("adm-pane-products").hidden = t !== "products";
     document.getElementById("adm-pane-banners").hidden = t !== "banners";
+    document.getElementById("adm-pane-assets").hidden = t !== "assets";
   });
 });
 

@@ -8,12 +8,15 @@ import {
   Download,
   FileText,
   FolderPlus,
+  Image as ImageIcon,
   Instagram,
   Layers,
+  Lock,
   MessageCircle,
   Package,
   Plus,
   RefreshCw,
+  ShieldCheck,
   ShoppingCart,
   Tag,
   Trash2,
@@ -45,7 +48,9 @@ type AdminTab =
   | "customers"
   | "coupons"
   | "instagram"
+  | "assets"
   | "content"
+  | "security"
   | "engagement"
   | "policies";
 
@@ -57,7 +62,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(false);
 
   // Admin Login fallback if not signed in as admin
-  const [loginEmail, setLoginEmail] = useState("admin@houseofmidhuna.com");
+  const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
   // Dashboard data
@@ -81,6 +86,9 @@ export default function AdminDashboardPage() {
   const [variantColor, setVariantColor] = useState("Wine");
   const [variantHex, setVariantHex] = useState("#79152a");
   const [bulkStock, setBulkStock] = useState("10");
+  const [mediaAssets, setMediaAssets] = useState<any[]>([]);
+  const [securityStatus, setSecurityStatus] = useState<any>(null);
+  const [pwForm, setPwForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
 
   // Forms / modals
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
@@ -108,7 +116,7 @@ export default function AdminDashboardPage() {
     if (!user || user.role !== "admin") return;
     setLoading(true);
     try {
-      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig, cmsData] = await Promise.all([
+      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig, cmsData, assetsRes, secRes] = await Promise.all([
         apiFetch("/admin/overview"),
         apiFetch<{ orders: Order[] }>("/admin/orders"),
         apiFetch<{ products: Product[] }>("/admin/products"),
@@ -120,6 +128,8 @@ export default function AdminDashboardPage() {
         apiFetch<{ policies: PolicyPage[] }>("/admin/policies"),
         apiFetch("/admin/instagram"),
         apiFetch<{ content: Record<string, any> }>("/admin/content"),
+        apiFetch<{ assets: any[] }>("/uploads/list"),
+        apiFetch("/admin/security/status"),
       ]);
       setOverview(ov);
       setOrders(ord.orders || []);
@@ -133,6 +143,8 @@ export default function AdminDashboardPage() {
       setPolicies(pol.policies || []);
       setIgStatus(ig);
       setContentForm(cmsData.content);
+      setMediaAssets(assetsRes.assets || []);
+      setSecurityStatus(secRes);
     } catch (err: any) {
       toast(err.message || "Failed to load admin data.", "error");
     } finally {
@@ -310,8 +322,8 @@ export default function AdminDashboardPage() {
           <button type="submit" className="w-full h-11 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.6px] hover:bg-[#79152a]">
             Sign In to Admin
           </button>
-          <p className="text-[11px] text-[#756e67] text-center pt-2 border-t border-[#e8e2d8]">
-            Demo credentials: <code>admin@houseofmidhuna.com</code> / <code>MidhunaAdmin@2026</code>
+          <p className="text-[11px] text-[#756e67] text-center pt-2 border-t border-[#e8e2d8] flex items-center justify-center gap-1.5">
+            <Lock size={12} className="text-[#79152a]" /> Restricted access · Protected by brute-force lockout (5 attempts).
           </p>
         </form>
       </div>
@@ -368,6 +380,8 @@ export default function AdminDashboardPage() {
           { id: "coupons", label: `Coupons (${coupons.length})`, icon: Tag },
           { id: "instagram", label: "Instagram Reels", icon: Instagram },
           { id: "content", label: "Banners & Site CMS", icon: FileText },
+          { id: "assets", label: `Assets & Media (${mediaAssets.length})`, icon: ImageIcon },
+          { id: "security", label: "Security", icon: ShieldCheck },
           { id: "engagement", label: `Reviews & WA Leads (${enquiries.length})`, icon: MessageCircle },
           { id: "policies", label: "Legal Policies CMS", icon: FileText },
         ] as Array<{ id: AdminTab; label: string; icon: any }>).map(({ id, label, icon: Icon }) => (
@@ -1064,6 +1078,218 @@ export default function AdminDashboardPage() {
                 className="mt-1 w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
               />
             </label>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB: ASSETS & MEDIA MANAGER ==================== */}
+      {tab === "assets" && contentForm && (
+        <div className="space-y-6">
+          {/* Replace any storefront image slot */}
+          <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e8e2d8] pb-4">
+              <div>
+                <h2 className="font-serif-display text-3xl text-[#2c2724]">Storefront Brand &amp; Section Assets</h2>
+                <p className="text-xs text-[#756e67]">Upload a new photo or video directly to replace the Logo, Hero Emblem, Category Cards, Lookbook Tiles, or YouTube art.</p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await apiFetch("/admin/content", { method: "PUT", body: JSON.stringify({ content: contentForm }) });
+                  toast("All storefront assets saved live!");
+                }}
+                className="h-9 px-6 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider"
+              >
+                Save Asset Slots
+              </button>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[
+                ["logo_url", "Header & Footer Logo"],
+                ["hero_image", "Hero Emblem / Banner Image"],
+                ["cat1_image", "Category Card 01 (Sarees / Ethnic)"],
+                ["cat2_image", "Category Card 02 (Dresses)"],
+                ["cat3_image", "Category Card 03 (Frocks)"],
+                ["cat4_image", "Category Card 04 (Pre-Order)"],
+                ["lookbook1_image", "Lookbook Tile 01"],
+                ["lookbook2_image", "Lookbook Tile 02"],
+                ["lookbook3_image", "Lookbook Tile 03"],
+                ["lookbook4_image", "Lookbook Tile 04"],
+                ["yt_avatar_image", "YouTube Channel Avatar"],
+                ["yt_thumb_image", "YouTube Featured Thumbnail"],
+              ].map(([key, label]) => (
+                <div key={key} className="border border-[#e8e2d8] rounded-xl p-3.5 bg-[#fbfaf7] space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={contentForm[key] || "/images/logo.png"}
+                      alt={label}
+                      className="w-14 h-16 rounded-lg object-cover object-top bg-white border border-[#e8e2d8] shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold text-[#2c2724] leading-snug">{label}</p>
+                      <label className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#45151d] text-[10px] uppercase tracking-wider cursor-pointer hover:bg-[#45151d] hover:text-white transition-colors">
+                        <Upload size={11} /> Upload New
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const fd = new FormData();
+                            fd.append("file", file);
+                            try {
+                              const res = await apiFetch<{ url: string }>("/uploads", { method: "POST", body: fd });
+                              const updated = { ...contentForm, [key]: res.url };
+                              setContentForm(updated);
+                              await apiFetch("/admin/content", { method: "PUT", body: JSON.stringify({ content: { [key]: res.url } }) });
+                              toast(`${label} updated live!`);
+                              loadAll();
+                            } catch (err: any) {
+                              toast(err.message, "error");
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <input
+                    value={contentForm[key] || ""}
+                    onChange={(e) => setContentForm({ ...contentForm, [key]: e.target.value })}
+                    placeholder="/images/... or https://..."
+                    className="w-full h-8 px-2.5 rounded-lg border border-[#ddd5ca] bg-white text-[11px]"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* General Media Library */}
+          <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif-display text-2xl">Uploaded Media Library ({mediaAssets.length})</h3>
+              <label className="h-9 px-4 rounded-full bg-[#79152a] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer">
+                <Upload size={13} /> Upload File
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const fd = new FormData();
+                    fd.append("file", file);
+                    try {
+                      await apiFetch("/uploads", { method: "POST", body: fd });
+                      toast("Asset uploaded to library!");
+                      loadAll();
+                    } catch (err: any) {
+                      toast(err.message, "error");
+                    }
+                  }}
+                />
+              </label>
+            </div>
+            {mediaAssets.length === 0 ? (
+              <p className="text-xs text-[#756e67] bg-[#f6f3ec] rounded-xl p-6 text-center">
+                No custom uploads yet. Upload images/videos above to reuse across banners, categories, and products.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                {mediaAssets.map((asset) => (
+                  <div key={asset.filename} className="border border-[#e8e2d8] rounded-xl overflow-hidden bg-[#fbfaf7] flex flex-col">
+                    <div className="aspect-square bg-[#eee7dc]">
+                      {asset.type === "video" ? (
+                        <video src={asset.url} className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={asset.url} alt={asset.filename} className="w-full h-full object-cover" />
+                      )}
+                    </div>
+                    <div className="p-2 flex items-center justify-between gap-1 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(asset.url).catch(() => {});
+                          toast("URL copied!");
+                        }}
+                        className="text-[#45151d] underline truncate"
+                      >
+                        Copy URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm("Delete this uploaded asset?")) return;
+                          await apiFetch(`/uploads/${asset.filename}`, { method: "DELETE" });
+                          toast("Asset deleted.");
+                          loadAll();
+                        }}
+                        className="text-rose-700"
+                      >
+                        Del
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TAB: STRICT SECURITY & ACCESS ==================== */}
+      {tab === "security" && (
+        <div className="grid lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (pwForm.new_password !== pwForm.confirm_password) {
+                toast("New passwords do not match.", "error");
+                return;
+              }
+              try {
+                await apiFetch("/auth/change-password", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    current_password: pwForm.current_password,
+                    new_password: pwForm.new_password,
+                  }),
+                });
+                setPwForm({ current_password: "", new_password: "", confirm_password: "" });
+                toast("Admin password updated securely!");
+              } catch (err: any) {
+                toast(err.message, "error");
+              }
+            }}
+            className="lg:col-span-6 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4"
+          >
+            <h2 className="font-serif-display text-3xl flex items-center gap-2">
+              <Lock size={20} className="text-[#79152a]" /> Change Admin Password
+            </h2>
+            <p className="text-xs text-[#756e67]">
+              Strict policy: minimum <strong>10 characters</strong> with uppercase, lowercase, number, and symbol.
+            </p>
+            <input type="password" required placeholder="Current Password" value={pwForm.current_password} onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
+            <input type="password" required placeholder="New Strong Password" value={pwForm.new_password} onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
+            <input type="password" required placeholder="Confirm New Password" value={pwForm.confirm_password} onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm" />
+            <button type="submit" className="w-full h-11 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-widest hover:bg-[#79152a]">
+              Update Admin Password
+            </button>
+          </form>
+
+          <div className="lg:col-span-6 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
+            <h2 className="font-serif-display text-3xl flex items-center gap-2">
+              <ShieldCheck size={20} className="text-emerald-700" /> Access &amp; Security Posture
+            </h2>
+            <ul className="divide-y divide-[#f0ece5] text-xs">
+              <li className="py-2.5 flex justify-between"><span>Admin Protection</span><strong className="text-emerald-700">Strict JWT + Role Check</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Brute-Force Protection</span><strong>{securityStatus?.brute_force_lockout || "5 attempts → 15m lock"}</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Upload Endpoint Guard</span><strong className="text-emerald-700">Admin-only + Safe Paths</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Database</span><strong>{securityStatus?.integrations?.database || "sqlite_local"}</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Razorpay Live</span><strong>{securityStatus?.integrations?.razorpay_live ? "Connected" : "Test Mode"}</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Shiprocket Live</span><strong>{securityStatus?.integrations?.shiprocket_live ? "Connected" : "Simulated"}</strong></li>
+              <li className="py-2.5 flex justify-between"><span>Instagram Graph API</span><strong>{securityStatus?.integrations?.instagram_api_live ? "Live" : "Preview / Embeds"}</strong></li>
+            </ul>
           </div>
         </div>
       )}
