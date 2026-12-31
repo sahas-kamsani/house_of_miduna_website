@@ -1,31 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --wine: #79152a;
-  --deep: #45151d;
-  --off: #f6f3ec;
-  --paper: #fbfaf7;
-  --ink: #2c2724;
-  --muted: #756e67;
-  --gold: #c79a52;
+  --wine: #501422;
+  --deep: #370b15;
+  --off: #f6ecdc;
+  --paper: #fffaf1;
+  --ink: #501422;
+  --muted: #895a21;
+  --gold: #efd296;
   --rose: #a85a63;
   --green: #247a5a;
-  --line: #e8e2d8;
+  --line: #dccbbb;
 }
 
 @theme inline {
-  --color-wine: #79152a;
-  --color-deep: #45151d;
-  --color-off: #f6f3ec;
-  --color-paper: #fbfaf7;
-  --color-ink: #2c2724;
-  --color-muted: #756e67;
-  --color-gold: #c79a52;
+  --color-wine: #501422;
+  --color-deep: #370b15;
+  --color-off: #f6ecdc;
+  --color-paper: #fffaf1;
+  --color-ink: #501422;
+  --color-muted: #895a21;
+  --color-gold: #efd296;
   --color-rose: #a85a63;
   --color-emerald-wa: #247a5a;
-  --color-line: #e8e2d8;
+  --color-line: #dccbbb;
   --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Jost", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Jost", Arial, -apple-system, sans-serif;
 }
 
 html {

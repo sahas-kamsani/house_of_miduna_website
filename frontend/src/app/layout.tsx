@@ -52,7 +52,7 @@ export default function RootLayout({
           </>
         ) : null}
       </head>
-      <body className="min-h-screen flex flex-col bg-[#fbfaf7] text-[#2c2724]">
+      <body className="min-h-screen flex flex-col bg-[#fffaf1] text-[#501422]">
         <WhitespaceAura />
         <AppProvider>
           <PageTracker />
