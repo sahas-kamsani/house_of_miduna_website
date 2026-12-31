@@ -31,6 +31,7 @@ Keep **Hostinger** for your domain (`houseofmidhuna.com`) and email (`varshitha@
 
 ## Architecture & Documentation
 
+- **[Live Deployment Handoff Guide](docs/DEPLOYMENT_HANDOFF.md)** — **Teammate handoff:** live URLs, Vercel/Render/Neon resource IDs, verified DNS records, env var reference, issues fixed & exact deploy commands
 - **[Free Production Launch Guide](docs/FREE_PRODUCTION_LAUNCH.md)** — **Recommended:** exact step-by-step launch on Neon + Render + Cloudflare R2 + Vercel + Hostinger DNS (`houseofmidhuna.com`)
 - **[Hostinger VPS Deployment Guide](docs/HOSTINGER_VPS_DEPLOY.md)** — Alternative self-hosting stack via Docker Compose, PostgreSQL 16 & Caddy SSL
 - **[Production Master Guide](docs/PRODUCTION_MASTER_GUIDE.md)** — **Start here for go-live:** complete built vs. missing inventory, PostgreSQL DB selection & connection guide, production RBAC roles & permissions matrix, and exact 7-step launch playbook
