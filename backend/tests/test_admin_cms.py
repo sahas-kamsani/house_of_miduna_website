@@ -101,3 +101,84 @@ def test_security_status_and_orders_csv(client, admin_headers):
     csv_res = client.get("/api/admin/export/orders.csv", headers=admin_headers)
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.content_type
+
+
+def test_delete_product_with_references_preserves_history(app, client, admin_headers):
+    from app.extensions import db
+    from app.models import (
+        AnalyticsEvent,
+        Cart,
+        CartItem,
+        Order,
+        OrderItem,
+        Product,
+        StockMovement,
+        SupportEnquiry,
+        User,
+        WishlistItem,
+    )
+
+    with app.app_context():
+        product = Product.query.first()
+        assert product is not None
+        variant = product.variants[0]
+        user = User.query.first()
+        product_id = product.id
+        variant_id = variant.id
+
+        cart = Cart(session_id="del-test-session", user_id=user.id)
+        db.session.add(cart)
+        db.session.flush()
+        db.session.add(CartItem(cart_id=cart.id, product_id=product_id, variant_id=variant_id, quantity=1))
+        db.session.add(WishlistItem(user_id=user.id, product_id=product_id))
+        db.session.add(
+            AnalyticsEvent(event_type="product_view", session_id="del-test-session", product_id=product_id)
+        )
+        db.session.add(
+            SupportEnquiry(name="Test", message="Sizing question", product_id=product_id)
+        )
+        order = Order(
+            order_number="HOM-DEL-TEST-001",
+            source="WEBSITE",
+            customer_name="Test Buyer",
+            shipping_address_json={"city": "Hyderabad"},
+            subtotal=product.base_price,
+            total_amount=product.base_price,
+        )
+        db.session.add(order)
+        db.session.flush()
+        db.session.add(
+            OrderItem(
+                order_id=order.id,
+                product_id=product_id,
+                variant_id=variant_id,
+                product_name=product.name,
+                unit_price=product.base_price,
+                quantity=1,
+                line_total=product.base_price,
+            )
+        )
+        db.session.add(
+            StockMovement(
+                product_id=product_id,
+                variant_id=variant_id,
+                delta=-1,
+                qty_before=10,
+                qty_after=9,
+                reason="order_placed",
+            )
+        )
+        db.session.commit()
+
+    res = client.delete(f"/api/admin/products/{product_id}", headers=admin_headers)
+    assert res.status_code == 200
+    assert res.get_json() == {"deleted": True}
+
+    with app.app_context():
+        assert db.session.get(Product, product_id) is None
+        assert WishlistItem.query.filter_by(product_id=product_id).count() == 0
+        assert CartItem.query.filter_by(product_id=product_id).count() == 0
+        oi = OrderItem.query.join(Order).filter(Order.order_number == "HOM-DEL-TEST-001").first()
+        assert oi is not None
+        assert oi.product_id is None
+        assert oi.variant_id is None

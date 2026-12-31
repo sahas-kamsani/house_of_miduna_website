@@ -10,6 +10,7 @@ from app.extensions import db
 from app.models import (
     AnalyticsEvent,
     Cart,
+    CartItem,
     Category,
     Coupon,
     InstagramPost,
@@ -24,6 +25,7 @@ from app.models import (
     StockMovement,
     SupportEnquiry,
     User,
+    WishlistItem,
 )
 from app.services.inventory import (
     adjust_variant_stock,
@@ -444,11 +446,51 @@ def admin_update_product(product_id: int):
 @admin_bp.delete("/products/<int:product_id>")
 @admin_required
 def admin_delete_product(product_id: int):
-    product = Product.query.get(product_id)
+    product = db.session.get(Product, product_id)
     if not product:
         return jsonify({"error": "Product not found."}), 404
-    db.session.delete(product)
-    db.session.commit()
+
+    variant_ids = [v.id for v in product.variants]
+
+    try:
+        # Remove ephemeral references (wishlists & active/abandoned carts)
+        WishlistItem.query.filter_by(product_id=product_id).delete(synchronize_session=False)
+        CartItem.query.filter_by(product_id=product_id).delete(synchronize_session=False)
+        if variant_ids:
+            CartItem.query.filter(CartItem.variant_id.in_(variant_ids)).update(
+                {"variant_id": None}, synchronize_session=False
+            )
+
+        # Preserve historical records (orders, stock ledger, analytics, enquiries)
+        # by detaching foreign keys before deleting the product and its variants.
+        OrderItem.query.filter_by(product_id=product_id).update(
+            {"product_id": None}, synchronize_session=False
+        )
+        StockMovement.query.filter_by(product_id=product_id).update(
+            {"product_id": None}, synchronize_session=False
+        )
+        if variant_ids:
+            OrderItem.query.filter(OrderItem.variant_id.in_(variant_ids)).update(
+                {"variant_id": None}, synchronize_session=False
+            )
+            StockMovement.query.filter(StockMovement.variant_id.in_(variant_ids)).update(
+                {"variant_id": None}, synchronize_session=False
+            )
+
+        AnalyticsEvent.query.filter_by(product_id=product_id).update(
+            {"product_id": None}, synchronize_session=False
+        )
+        SupportEnquiry.query.filter_by(product_id=product_id).update(
+            {"product_id": None}, synchronize_session=False
+        )
+
+        db.session.delete(product)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Failed to delete product %s", product_id)
+        return jsonify({"error": "Could not delete product due to a database error."}), 500
+
     return jsonify({"deleted": True})
 
 

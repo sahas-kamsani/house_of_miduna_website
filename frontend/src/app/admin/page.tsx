@@ -253,9 +253,13 @@ export default function AdminDashboardPage() {
 
   const deleteProduct = async (id: number) => {
     if (!confirm("Delete this product permanently?")) return;
-    await apiFetch(`/admin/products/${id}`, { method: "DELETE" });
-    toast("Product removed.");
-    loadAll();
+    try {
+      await apiFetch(`/admin/products/${id}`, { method: "DELETE" });
+      toast("Product removed.");
+      loadAll();
+    } catch (err: any) {
+      toast(err.message || "Could not delete product.", "error");
+    }
   };
 
   const createWaOrder = async (e: React.FormEvent) => {
