@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useApp } from "@/lib/context";
@@ -15,6 +15,15 @@ export default function CartDrawer() {
     removeFromCart,
     cartSubtotal,
   } = useApp();
+
+  useEffect(() => {
+    if (!cartOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [cartOpen]);
 
   if (!cartOpen) return null;
 

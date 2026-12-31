@@ -41,7 +41,7 @@ export default function Footer() {
         <Link href="/track-order" className="hover:text-[#efd296]">Track Order</Link>
         <Link href="/support" className="hover:text-[#efd296]">FAQ &amp; Support</Link>
         <Link href="/policies/privacy-policy" className="hover:text-[#efd296]">Privacy</Link>
-        <Link href="/policies/return-exchange-refund-policy" className="hover:text-[#efd296]">Returns</Link>
+        <Link href="/policies/return-exchange-refund-policy" className="hover:text-[#efd296]">Exchanges</Link>
       </div>
       <small className="block pt-6 text-[11px] uppercase tracking-[2.4px] text-[#efd296]/80">
         © {new Date().getFullYear()} House of Midhuna

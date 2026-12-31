@@ -32,6 +32,10 @@ html {
   scroll-behavior: smooth;
 }
 
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 body {
   background: var(--paper);
   color: var(--ink);

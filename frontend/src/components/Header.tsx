@@ -60,20 +60,20 @@ export default function Header() {
       <header className="sticky top-0 z-50 bg-[#fffaf1]/95 backdrop-blur-md border-b border-[#dccbbb]/60 px-[5%] sm:px-[6%] py-3">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
           {/* Brand */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0 overflow-visible pr-1">
             <img
               src={logoUrl}
               alt="House of Midhuna"
-              className="w-[46px] h-[52px] sm:w-[55px] sm:h-[61px] object-contain mix-blend-multiply"
+              className="h-[50px] sm:h-[58px] w-auto object-contain mix-blend-multiply shrink-0"
             />
-            <div className="text-center leading-tight">
+            <div className="text-left leading-tight whitespace-nowrap">
               <span
-                className="block text-[21px] sm:text-[27px] text-[#501422] tracking-[0.02em]"
+                className="block text-[20px] sm:text-[26px] text-[#501422] tracking-[0.02em] leading-[1.15]"
                 style={{ fontFamily: "Georgia, 'Cormorant Garamond', serif", fontVariant: "small-caps" }}
               >
                 House of Midhuna
               </span>
-              <small className="block text-[9px] sm:text-[10px] uppercase tracking-[3.6px] text-[#895a21] font-medium">
+              <small className="block text-[9px] sm:text-[10px] uppercase tracking-[3.4px] text-[#895a21] font-medium mt-0.5">
                 By Varshitha
               </small>
             </div>

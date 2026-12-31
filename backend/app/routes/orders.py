@@ -141,7 +141,10 @@ def create_order():
     if not email:
         return jsonify({"error": "Email address is required for order confirmation."}), 400
 
-    ship = check_pincode_serviceability(addr["pincode"], cod=(payment_method == "cod"))
+    if payment_method == "cod":
+        return jsonify({"error": "Cash on Delivery is not available. Please pay online via UPI, Card, or Net Banking."}), 400
+
+    ship = check_pincode_serviceability(addr["pincode"], cod=False)
     if not ship.get("serviceable"):
         return jsonify({"error": ship.get("message", "PIN code is not serviceable.")}), 400
 

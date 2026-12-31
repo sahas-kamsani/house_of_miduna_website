@@ -148,7 +148,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         product_id: incoming.product_id,
         metadata: { qty: incoming.quantity, price: incoming.unit_price },
       });
-      toast(`${incoming.name} added to your bag`);
+      toast(`${incoming.name} added to your bag — continue shopping or open bag to checkout`);
     },
     [toast]
   );

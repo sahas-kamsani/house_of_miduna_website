@@ -26,7 +26,7 @@ import type { PincodeResult, Product, ProductVariant } from "@/lib/types";
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
-  const { addToCart, setCartOpen, wishlistIds, toggleWishlist, user, toast } = useApp();
+  const { addToCart, wishlistIds, toggleWishlist, user, toast } = useApp();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +35,15 @@ export default function ProductDetailPage() {
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [qty, setQty] = useState(1);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
+
+  useEffect(() => {
+    if (!sizeChartOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [sizeChartOpen]);
 
   // PIN code serviceability
   const [pincode, setPincode] = useState("");
@@ -112,7 +121,6 @@ export default function ProductDetailPage() {
       payment_mode: "full",
     });
     if (buyNow) router.push("/checkout");
-    else setCartOpen(true);
   };
 
   const buildOrderWaUrl = () => {
@@ -477,7 +485,7 @@ export default function ProductDetailPage() {
                   <>
                     ✓ Deliverable to <strong>{pinResult.pincode}</strong> — {pinResult.estimated_delivery}.{" "}
                     Shipping: <strong>{pinResult.shipping_charge === 0 ? "FREE" : formatINR(pinResult.shipping_charge)}</strong>.{" "}
-                    {pinResult.cod_available ? "COD available." : "Prepaid only."}
+                    Online prepaid payment only.
                   </>
                 ) : (
                   pinResult.message
@@ -506,11 +514,11 @@ export default function ProductDetailPage() {
             </details>
             <details className="py-4">
               <summary className="flex justify-between cursor-pointer text-[11px] uppercase tracking-[1.6px] font-semibold text-[#45151d]">
-                Shipping, Returns &amp; Exchanges
+                Shipping &amp; Exchange Policy
               </summary>
               <p className="mt-2.5 text-xs text-[#5e574f] leading-relaxed flex items-start gap-2">
                 <ShieldCheck size={14} className="text-[#79152a] shrink-0 mt-0.5" />
-                Delivered in 10–15 days. Size exchange/return eligible within 7 days of delivery with intact tags. See{" "}
+                Delivered in 10–15 days. <strong>No returns or refunds.</strong> Exchange is accepted only for damaged products with a continuous opening/unboxing video shared on WhatsApp within 48 hours of delivery. See{" "}
                 <Link href="/policies/return-exchange-refund-policy" className="underline text-[#79152a]">
                   full policy
                 </Link>.

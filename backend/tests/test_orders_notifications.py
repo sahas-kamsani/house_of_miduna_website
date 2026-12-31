@@ -80,7 +80,8 @@ def test_track_order_pii_masking_and_cancel_restocks(app, client):
         v = ProductVariant.query.filter_by(sku="HOM-FRK-101-M").first()
         pid, vid = p.id, v.id
 
-    res = client.post(
+    # COD is disabled and must be rejected with 400
+    cod_blocked = client.post(
         "/api/orders",
         json={
             "email": "cod@test.com",
@@ -89,9 +90,28 @@ def test_track_order_pii_masking_and_cancel_restocks(app, client):
             "items": [{"product_id": pid, "variant_id": vid, "quantity": 2}],
         },
     )
+    assert cod_blocked.status_code == 400
+
+    res = client.post(
+        "/api/orders",
+        json={
+            "email": "track@test.com",
+            "payment_method": "razorpay_upi",
+            "shipping_address": _sample_address(),
+            "items": [{"product_id": pid, "variant_id": vid, "quantity": 2}],
+        },
+    )
     assert res.status_code == 201
     order_no = res.get_json()["order"]["order_number"]
-    assert res.get_json()["order"]["whatsapp_update_url"].startswith("https://api.whatsapp.com/send")
+    rzp_oid = res.get_json()["payment"]["razorpay_order_id"]
+
+    # Confirm payment so inventory is deducted
+    ver = client.post(
+        f"/api/orders/{order_no}/verify-payment",
+        json={"razorpay_order_id": rzp_oid, "razorpay_payment_id": "pay_sim_trk", "razorpay_signature": "sim"},
+    )
+    assert ver.status_code == 200
+    assert ver.get_json()["order"]["whatsapp_update_url"].startswith("https://api.whatsapp.com/send")
 
     with app.app_context():
         assert ProductVariant.query.filter_by(id=vid).first().stock_qty == 3
@@ -103,7 +123,7 @@ def test_track_order_pii_masking_and_cancel_restocks(app, client):
     assert "line1" not in masked["shipping_address"]
 
     # Verified track reveals full details
-    full = client.get(f"/api/orders/track?order_number={order_no}&contact=cod@test.com").get_json()["order"]
+    full = client.get(f"/api/orders/track?order_number={order_no}&contact=track@test.com").get_json()["order"]
     assert full["masked"] is False
     assert full["shipping_address"]["line1"] == "12 Jubilee Hills"
 
@@ -112,7 +132,7 @@ def test_track_order_pii_masking_and_cancel_restocks(app, client):
     assert blocked.status_code == 403
 
     # Cancel with matching contact succeeds & restores stock
-    ok = client.post(f"/api/orders/{order_no}/cancel", json={"contact": "cod@test.com", "reason": "Changed mind"})
+    ok = client.post(f"/api/orders/{order_no}/cancel", json={"contact": "track@test.com", "reason": "Changed mind"})
     assert ok.status_code == 200
     assert ok.get_json()["order"]["status"] == "cancelled"
     with app.app_context():
@@ -184,7 +204,7 @@ def test_preorder_advance_balance_link_and_insufficient_stock(app, client, admin
         "/api/orders",
         json={
             "email": "shop@test.com",
-            "payment_method": "cod",
+            "payment_method": "razorpay_upi",
             "shipping_address": _sample_address(),
             "items": [{"product_id": ready_id, "variant_id": v_low_id, "quantity": 5}],
         },

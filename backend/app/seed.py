@@ -593,8 +593,8 @@ def seed_database():
             Faq(question="What is your delivery timeline across India?", answer="Standard orders are carefully quality-checked, packed, and delivered within 10–15 business days across serviceable Indian PIN codes. Pre-order pieces ship on the estimated dispatch date shown on the product page.", category="Orders & Shipping", display_order=1),
             Faq(question="How do pre-orders work?", answer="You can reserve limited-run pre-order pieces by paying the full amount online. We share status updates via email and WhatsApp until dispatch.", category="Pre-Orders", display_order=2),
             Faq(question="Can I place my order directly on WhatsApp?", answer="Yes! Every product page features a WhatsApp ordering button pre-filled with the product name, SKU, size, colour, and price. Orders placed via WhatsApp are tracked inside our unified order system just like website orders.", category="WhatsApp Orders", display_order=3),
-            Faq(question="Do you offer Cash on Delivery (COD)?", answer="Yes, COD is available on most ready-to-ship domestic orders across serviceable PIN codes (a small ₹49 handling fee applies). Pre-orders require full online payment.", category="Payments", display_order=4),
-            Faq(question="What is your return and exchange policy?", answer="Unworn pieces with original tags intact are eligible for size exchange or store credit/return within 7 days of delivery. An unboxing video is recommended for damaged-item claims.", category="Returns & Exchanges", display_order=5),
+            Faq(question="Do you offer Cash on Delivery (COD)?", answer="No — we accept secure online prepaid payments only (UPI, debit/credit cards, and net banking).", category="Payments", display_order=4),
+            Faq(question="What is your return and exchange policy?", answer="We do not accept returns. Exchange is accepted only for damaged products with a continuous opening/unboxing video shared on WhatsApp (+91 9398062893) within 48 hours of delivery.", category="Exchanges", display_order=5),
             Faq(question="How do I care for silk and organza garments?", answer="All pure silk, Kanjeevaram, Banarasi organza, and tissue pieces should be dry cleaned only and stored folded inside breathable muslin bags away from direct sunlight.", category="Care", display_order=6),
         ]
     )
@@ -618,8 +618,8 @@ def seed_database():
         ),
         (
             "return-exchange-refund-policy",
-            "Return, Exchange & Refund Policy",
-            "## Return, Exchange & Refund Policy\n\n- **Eligibility:** Unused, unwashed garments with intact tags may be requested for size exchange or return within **7 days of delivery**.\n- **Non-Returnable Items:** Custom-tailored pieces, stitched blouses, and final-sale clearance styles are exchange-only for sizing defects.\n- **Unboxing Video:** For damaged or incorrect item claims, please share a continuous unboxing video on WhatsApp (**+91 9398062893**) within 48 hours of delivery.\n- **Refund Timeline:** Approved prepaid refunds are issued back to the original Razorpay payment method within **5–7 business days** after quality inspection.",
+            "Exchange Policy (No Returns)",
+            "## Exchange Policy — House of Midhuna\n\n- **No Returns:** We do **not** offer returns or refunds once an order is delivered.\n- **Damaged Products Exchange Only:** Exchange is accepted **only** if you receive a damaged or defective product.\n- **Mandatory Opening Video:** A **continuous, unedited parcel opening/unboxing video** (from sealed package to showing the damage) must be shared on WhatsApp (**+91 9398062893**) within **48 hours of delivery**. Exchange requests without an opening video cannot be accepted.\n- **Condition:** The garment must be unused, unwashed, and have all original tags intact.",
         ),
         (
             "cancellation-policy",
