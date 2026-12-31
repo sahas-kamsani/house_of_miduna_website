@@ -866,7 +866,7 @@ renderCart();
 renderWishlist();
 
 // Google Sign-In on GitHub Pages
-const GOOGLE_CLIENT_ID = "577380191299-oldms5vmkh3s2jdqj62u67cfl3uumh37.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID = "285800880014-m21que5j6gtqmcjb4lgje8l4ck7p434g.apps.googleusercontent.com";
 let pgUser = loadLS("hom_pg_user", null);
 
 function decodeJwtPayload(token) {

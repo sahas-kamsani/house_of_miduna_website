@@ -38,7 +38,7 @@ services:
       - key: INSTAGRAM_URL
         value: https://www.instagram.com/wardrobewins_3107/
       - key: GOOGLE_CLIENT_ID
-        value: 577380191299-oldms5vmkh3s2jdqj62u67cfl3uumh37.apps.googleusercontent.com
+        value: 285800880014-m21que5j6gtqmcjb4lgje8l4ck7p434g.apps.googleusercontent.com
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET

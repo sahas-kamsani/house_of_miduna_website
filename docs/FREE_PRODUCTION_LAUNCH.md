@@ -83,7 +83,7 @@ Zero VPS management required. Keep **Hostinger** for your domain (**`houseofmidh
    ```env
    NEXT_PUBLIC_API_URL=/api
    NEXT_PUBLIC_API_ORIGIN=https://api.houseofmidhuna.com
-   NEXT_PUBLIC_GOOGLE_CLIENT_ID=577380191299-oldms5vmkh3s2jdqj62u67cfl3uumh37.apps.googleusercontent.com
+   NEXT_PUBLIC_GOOGLE_CLIENT_ID=285800880014-m21que5j6gtqmcjb4lgje8l4ck7p434g.apps.googleusercontent.com
    NEXT_PUBLIC_GA_MEASUREMENT_ID=
    ```
    *(If you skipped Step 2.8 custom API domain, set `NEXT_PUBLIC_API_ORIGIN` to your `https://house-of-midhuna-api.onrender.com` URL.)*
