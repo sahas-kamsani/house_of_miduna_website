@@ -33,11 +33,10 @@ export default function Footer() {
         </a>
       </div>
       <p className="text-[14px] text-[#fff8e9]/80 max-w-2xl mx-auto">
-        Delivery across India in 7–10 days for ready stock. Confirm pre-order dates before payment.
+        Delivery across India in 7–10 days.
       </p>
       <div className="flex flex-wrap justify-center gap-5 pt-2 text-[11px] uppercase tracking-[1.8px] text-[#fff8e9]/70">
         <Link href="/shop" className="hover:text-[#efd296]">Shop All</Link>
-        <Link href="/pre-orders" className="hover:text-[#efd296]">Pre-Orders</Link>
         <Link href="/track-order" className="hover:text-[#efd296]">Track Order</Link>
         <Link href="/support" className="hover:text-[#efd296]">FAQ &amp; Support</Link>
         <Link href="/policies/privacy-policy" className="hover:text-[#efd296]">Privacy</Link>

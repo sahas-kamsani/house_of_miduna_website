@@ -493,7 +493,6 @@ export default function AdminDashboardPage() {
           { id: "products", label: `Products (${products.length})`, icon: Package },
           { id: "categories", label: `Categories (${categories.length})`, icon: Layers },
           { id: "customers", label: `Customers (${customers.length})`, icon: Users },
-          { id: "coupons", label: `Coupons (${coupons.length})`, icon: Tag },
           { id: "instagram", label: "Instagram Reels", icon: Instagram },
           { id: "content", label: "Banners & Site CMS", icon: FileText },
           { id: "assets", label: `Assets & Media (${mediaAssets.length})`, icon: ImageIcon },

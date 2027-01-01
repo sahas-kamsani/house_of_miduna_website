@@ -157,7 +157,7 @@ export default function CartDrawer() {
               <strong className="text-[#2c2724]">{formatINR(cartSubtotal)}</strong>
             </div>
             <p className="text-[11px] text-[#756e67]">
-              Shipping &amp; coupons calculated at checkout. Est. delivery 7–10 days.
+              Shipping calculated at checkout. Est. delivery 7–10 days.
             </p>
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <Link

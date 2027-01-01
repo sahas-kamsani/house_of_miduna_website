@@ -3,14 +3,14 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, ShieldCheck, ShoppingBag, User, X } from "lucide-react";
+import { Heart, Menu, Search, ShieldCheck, ShoppingBag, User, X } from "lucide-react";
 import { useApp } from "@/lib/context";
 import { trackEvent } from "@/lib/api";
 
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, cartCount, setCartOpen } = useApp();
+  const { user, cartCount, wishlistIds, setCartOpen } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -43,7 +43,6 @@ export default function Header() {
 
   const navLinks = [
     { href: "/#shop", label: "Collections" },
-    { href: "/pre-orders", label: "Pre-Orders" },
     { href: "/#story", label: "Our Story" },
     { href: "/track-order", label: "Track Order" },
     { href: "/#contact", label: "Contact" },
@@ -115,7 +114,7 @@ export default function Header() {
               <User size={21} strokeWidth={1.5} />
             </Link>
 
-            {user?.role === "admin" && (
+            {(user?.role === "admin" || user?.role === "super_admin") && (
               <Link
                 href="/admin"
                 className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 border border-[#895a21] text-[#501422] text-[10px] uppercase tracking-[1.6px] hover:bg-[#501422] hover:text-[#fff8e9] transition-colors"
@@ -123,6 +122,19 @@ export default function Header() {
                 <ShieldCheck size={12} /> Admin
               </Link>
             )}
+
+            <Link
+              href="/account?tab=wishlist"
+              aria-label="Wishlist"
+              className="relative p-1.5 hover:opacity-70 transition-opacity"
+            >
+              <Heart size={20} strokeWidth={1.5} />
+              {wishlistIds.length > 0 && (
+                <b className="absolute -right-1 -top-0.5 rounded-full bg-[#895a21] text-white text-[10px] leading-[17px] w-[17px] h-[17px] text-center font-normal">
+                  {wishlistIds.length}
+                </b>
+              )}
+            </Link>
 
             <button
               onClick={() => setCartOpen(true)}
@@ -168,19 +180,25 @@ export default function Header() {
           </form>
         )}
 
-        {/* Mobile Nav */}
+        {/* Mobile Nav — Vertical Dropdown */}
         {mobileOpen && (
-          <nav className="lg:hidden pt-3 mt-3 border-t border-[#dccbbb] flex flex-wrap justify-evenly gap-3 text-[14px] text-[#501422]">
+          <nav className="lg:hidden pt-3 mt-3 border-t border-[#dccbbb] flex flex-col divide-y divide-[#dccbbb]/50 text-[15px] text-[#501422]">
             {navLinks.map((link) => (
-              <Link key={link.href} href={link.href} onClick={() => setMobileOpen(false)} className="py-1">
+              <Link key={link.href} href={link.href} onClick={() => setMobileOpen(false)} className="py-2.5 px-1">
                 {link.label}
               </Link>
             ))}
-            <Link href="/account" onClick={() => setMobileOpen(false)} className="py-1">
+            <Link href="/account?tab=wishlist" onClick={() => setMobileOpen(false)} className="py-2.5 px-1">
+              Wishlist {wishlistIds.length > 0 ? `(${wishlistIds.length})` : ""}
+            </Link>
+            <Link href="/cart" onClick={() => setMobileOpen(false)} className="py-2.5 px-1">
+              Shopping Bag {cartCount > 0 ? `(${cartCount})` : ""}
+            </Link>
+            <Link href="/account" onClick={() => setMobileOpen(false)} className="py-2.5 px-1">
               Account
             </Link>
-            {user?.role === "admin" && (
-              <Link href="/admin" onClick={() => setMobileOpen(false)} className="py-1 font-medium underline">
+            {(user?.role === "admin" || user?.role === "super_admin") && (
+              <Link href="/admin" onClick={() => setMobileOpen(false)} className="py-2.5 px-1 font-medium underline">
                 Admin
               </Link>
             )}

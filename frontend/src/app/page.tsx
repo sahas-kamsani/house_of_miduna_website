@@ -47,7 +47,6 @@ export default function HomePage() {
           { id: "dresses", label: "Dresses" },
           { id: "frocks", label: "Frocks" },
         ]),
-    { id: "preorder", label: "Pre-Orders" },
   ];
 
   return (
@@ -60,6 +59,8 @@ export default function HomePage() {
           key={heroImage}
           src={heroImage}
           alt={siteContent?.hero_line1 ? `${siteContent.hero_line1} ${siteContent.hero_highlight || ""}`.trim() : "House of Midhuna"}
+          fetchPriority="high"
+          decoding="async"
           className="absolute right-0 top-0 h-full w-full md:w-[60%] object-cover object-[50%_18%] -z-20 transition-opacity duration-500"
         />
         {/* Wine gradient overlay */}

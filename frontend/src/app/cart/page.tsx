@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2 } from "lucide-react";
+import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useApp } from "@/lib/context";
-import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
 
 export default function CartPage() {
@@ -13,38 +12,9 @@ export default function CartPage() {
     cartSubtotal,
     updateQty,
     removeFromCart,
-    couponCode,
-    setCouponCode,
-    toast,
   } = useApp();
 
-  const [codeInput, setCodeInput] = useState(couponCode);
-  const [discount, setDiscount] = useState(0);
-  const [couponMsg, setCouponMsg] = useState("");
-
-  const hasPreorder = cart.some((i) => i.is_preorder);
   const shipping = cartSubtotal >= 3999 ? 0 : cart.length > 0 ? 99 : 0;
-
-  const applyCoupon = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await apiFetch<{ valid: boolean; discount_amount: number; coupon: { code: string } }>(
-        "/coupons/validate",
-        {
-          method: "POST",
-          body: JSON.stringify({ code: codeInput, subtotal: cartSubtotal, has_preorder: hasPreorder }),
-        }
-      );
-      setCouponCode(res.coupon.code);
-      setDiscount(res.discount_amount);
-      setCouponMsg(`Applied ${res.coupon.code} — saved ${formatINR(res.discount_amount)}!`);
-      toast(`Coupon ${res.coupon.code} applied`);
-    } catch (err: any) {
-      setDiscount(0);
-      setCouponMsg(err.message);
-      toast(err.message, "error");
-    }
-  };
 
   if (cart.length === 0) {
     return (
@@ -108,28 +78,11 @@ export default function CartPage() {
         <aside className="lg:col-span-4 bg-[#f6f3ec] border border-[#e8e2d8] rounded-2xl p-6 h-fit space-y-5">
           <h2 className="font-serif-display text-2xl">Order Summary</h2>
 
-          <form onSubmit={applyCoupon} className="flex gap-2">
-            <div className="flex-1 flex items-center bg-white border border-[#ddd5ca] rounded-full px-3.5 h-10">
-              <Tag size={14} className="text-[#756e67] mr-2" />
-              <input
-                value={codeInput}
-                onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                placeholder="MIDHUNA10"
-                className="flex-1 bg-transparent text-xs uppercase focus:outline-none"
-              />
-            </div>
-            <button type="submit" className="px-4 h-10 rounded-full border border-[#45151d] text-[#45151d] text-[10px] uppercase tracking-wider hover:bg-[#45151d] hover:text-white">
-              Apply
-            </button>
-          </form>
-          {couponMsg && <p className="text-xs text-[#79152a]">{couponMsg}</p>}
-
           <div className="space-y-2.5 text-sm border-t border-[#e8e2d8] pt-4">
             <div className="flex justify-between"><span className="text-[#756e67]">Subtotal</span><span>{formatINR(cartSubtotal)}</span></div>
-            {discount > 0 && <div className="flex justify-between text-emerald-700"><span>Coupon Discount</span><span>-{formatINR(discount)}</span></div>}
             <div className="flex justify-between"><span className="text-[#756e67]">Est. Shipping</span><span>{shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
             <div className="flex justify-between font-semibold text-base border-t border-[#e8e2d8] pt-3">
-              <span>Total</span><span>{formatINR(Math.max(0, cartSubtotal - discount + shipping))}</span>
+              <span>Total</span><span>{formatINR(Math.max(0, cartSubtotal + shipping))}</span>
             </div>
           </div>
 

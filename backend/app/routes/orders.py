@@ -62,8 +62,7 @@ def check_pincode(pincode: str):
 def order_quote():
     data = request.get_json(silent=True) or {}
     items = data.get("items") or []
-    pincode = data.get("pincode") or "500033"
-    coupon_code = data.get("coupon_code") or ""
+    pincode = (data.get("pincode") or "").strip()
     is_cod = (data.get("payment_method") or "") == "cod"
 
     subtotal = 0.0
@@ -88,11 +87,18 @@ def order_quote():
 
     discount = 0.0
     coupon_error = None
-    if coupon_code:
-        _, discount, coupon_error = evaluate_coupon(coupon_code, subtotal, has_preorder)
 
-    ship = check_pincode_serviceability(pincode, subtotal=subtotal - discount, cod=is_cod)
-    shipping_charge = ship.get("shipping_charge", 0) if ship.get("serviceable") else 0
+    if len(pincode) == 6:
+        ship = check_pincode_serviceability(pincode, subtotal=subtotal, cod=is_cod)
+    else:
+        ship = {
+            "serviceable": False,
+            "pincode": pincode,
+            "shipping_charge": 0 if subtotal >= 3999 else (99 if subtotal > 0 else 0),
+            "estimated_delivery": "7–10 business days",
+            "message": "Enter your 6-digit PIN code to verify delivery.",
+        }
+    shipping_charge = ship.get("shipping_charge", 0)
     cod_fee = ship.get("cod_fee", 0) if ship.get("serviceable") else 0
 
     total = max(0.0, subtotal - discount + shipping_charge + cod_fee)
@@ -124,7 +130,7 @@ def create_order():
     items = data.get("items") or []
     addr = data.get("shipping_address") or {}
     payment_method = data.get("payment_method") or "razorpay_upi"
-    coupon_code = (data.get("coupon_code") or "").strip().upper()
+    coupon_code = ""
     session_id = (data.get("session_id") or "").strip()
 
     if not items:

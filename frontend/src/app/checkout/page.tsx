@@ -9,7 +9,7 @@ import { formatINR } from "@/lib/format";
 import type { Address, Order } from "@/lib/types";
 
 export default function CheckoutPage() {
-  const { cart, couponCode, setCouponCode, clearCart, user, toast } = useApp();
+  const { cart, clearCart, user, toast } = useApp();
 
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -18,14 +18,15 @@ export default function CheckoutPage() {
   const [line2, setLine2] = useState("");
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
-  const [pincode, setPincode] = useState("500033");
+  const [pincode, setPincode] = useState("");
+  const [pinStatus, setPinStatus] = useState<{ serviceable: boolean; message?: string; estimated_delivery?: string; shipping_charge?: number } | null>(null);
+  const [pinChecking, setPinChecking] = useState(false);
   const [notes, setNotes] = useState("");
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
 
   const [paymentMethod, setPaymentMethod] = useState<
     "razorpay_upi" | "razorpay_card" | "razorpay_netbanking"
   >("razorpay_upi");
-  const [couponInput, setCouponInput] = useState(couponCode);
 
   const [quote, setQuote] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -64,8 +65,25 @@ export default function CheckoutPage() {
     setPincode(addr.pincode);
   };
 
+  const checkPincode = async (pin: string) => {
+    if (pin.length !== 6) {
+      setPinStatus({ serviceable: false, message: "Enter a valid 6-digit Indian PIN code." });
+      return;
+    }
+    setPinChecking(true);
+    try {
+      const res = await apiFetch<any>(`/shipping/pincode/${encodeURIComponent(pin)}?subtotal=${quote?.subtotal || 0}`);
+      setPinStatus(res);
+    } catch (err: any) {
+      setPinStatus({ serviceable: false, message: err.message || "Could not verify PIN code." });
+    } finally {
+      setPinChecking(false);
+    }
+  };
+
   useEffect(() => {
     if (cart.length === 0) return;
+    const pinToUse = pincode.length === 6 ? pincode : "";
     apiFetch("/orders/quote", {
       method: "POST",
       body: JSON.stringify({
@@ -75,14 +93,18 @@ export default function CheckoutPage() {
           quantity: i.quantity,
           payment_mode: i.payment_mode,
         })),
-        pincode: pincode.length === 6 ? pincode : "500033",
-        coupon_code: couponCode,
+        pincode: pinToUse,
         payment_method: paymentMethod,
       }),
     })
-      .then(setQuote)
+      .then((res) => {
+        setQuote(res);
+        if (pinToUse.length === 6 && res?.shipping_info) {
+          setPinStatus(res.shipping_info);
+        }
+      })
       .catch(() => {});
-  }, [cart, pincode, couponCode, paymentMethod]);
+  }, [cart, pincode, paymentMethod]);
 
   const loadRazorpayScript = (): Promise<boolean> =>
     new Promise((resolve) => {
@@ -172,7 +194,6 @@ export default function CheckoutPage() {
           email,
           session_id: getSessionId(),
           traffic_source: getTrafficSource(),
-          coupon_code: couponCode || undefined,
           payment_method: paymentMethod,
           notes,
           shipping_address: {
@@ -348,7 +369,34 @@ export default function CheckoutPage() {
               </label>
               <label className="text-[10px] uppercase tracking-wider text-[#756e67]">
                 6-Digit PIN Code *
-                <input required value={pincode} onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))} className="mt-1 w-full h-11 px-3.5 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]" />
+                <div className="mt-1 flex gap-2">
+                  <input
+                    required
+                    value={pincode}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setPincode(v);
+                      setPinStatus(null);
+                    }}
+                    placeholder="Enter 6-digit PIN"
+                    className="flex-1 h-11 px-3.5 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+                  />
+                  <button
+                    type="button"
+                    disabled={pinChecking || pincode.length !== 6}
+                    onClick={() => checkPincode(pincode)}
+                    className="px-4 h-11 rounded-lg bg-[#45151d] text-white text-[10px] uppercase tracking-wider disabled:opacity-40 shrink-0"
+                  >
+                    {pinChecking ? "..." : "Check"}
+                  </button>
+                </div>
+                {pinStatus && (
+                  <p className={`mt-1.5 text-[11px] normal-case ${pinStatus.serviceable ? "text-emerald-700" : "text-rose-700"}`}>
+                    {pinStatus.serviceable
+                      ? `✓ Deliverable · ${pinStatus.estimated_delivery || "7–10 days"} · Shipping: ${pinStatus.shipping_charge === 0 ? "FREE" : formatINR(pinStatus.shipping_charge)}`
+                      : pinStatus.message || "PIN code not serviceable."}
+                  </p>
+                )}
               </label>
             </div>
             <label className="block text-[10px] uppercase tracking-wider text-[#756e67]">
@@ -428,28 +476,8 @@ export default function CheckoutPage() {
               ))}
             </div>
 
-            <div className="flex gap-2">
-              <input
-                value={couponInput}
-                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                placeholder="Coupon (e.g. MIDHUNA10)"
-                className="flex-1 h-10 px-3.5 rounded-full bg-white border border-[#ddd5ca] text-xs uppercase"
-              />
-              <button
-                type="button"
-                onClick={() => setCouponCode(couponInput)}
-                className="px-4 h-10 rounded-full border border-[#45151d] text-[10px] uppercase tracking-wider"
-              >
-                Apply
-              </button>
-            </div>
-            {quote?.coupon_error && <p className="text-xs text-rose-700">{quote.coupon_error}</p>}
-
             <div className="space-y-2 text-sm border-t border-[#e8e2d8] pt-4">
               <div className="flex justify-between"><span className="text-[#756e67]">Subtotal</span><span>{formatINR(quote?.subtotal)}</span></div>
-              {quote?.discount_amount > 0 && (
-                <div className="flex justify-between text-emerald-700"><span>Discount</span><span>-{formatINR(quote.discount_amount)}</span></div>
-              )}
               <div className="flex justify-between">
                 <span className="text-[#756e67]">Shipping</span>
                 <span>{quote?.shipping_charge === 0 ? "FREE" : formatINR(quote?.shipping_charge)}</span>
