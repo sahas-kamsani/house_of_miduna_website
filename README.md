@@ -103,6 +103,6 @@ Copy `backend/.env.example` to `backend/.env` and configure:
 2. PostgreSQL `DATABASE_URL` (e.g., Supabase Pro)
 3. Live `RAZORPAY_KEY_ID` & `RAZORPAY_KEY_SECRET`
 4. Live `SHIPROCKET_EMAIL` & `SHIPROCKET_PASSWORD`
-5. `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` for real order & magic-link emails
+5. `RESEND_API_KEY` and `RESEND_FROM` for live transactional & password-reset emails over HTTPS (recommended on Render free tier, which blocks outbound SMTP ports `465`/`587`), or `SMTP_HOST` / `SMTP_USER` / `SMTP_PASSWORD` as fallback
 6. `NEXT_PUBLIC_GA_MEASUREMENT_ID` in `frontend/.env.local` for Google Analytics 4
 7. Review & finalize the 5 draft policy pages from **Admin → Legal Policies CMS**

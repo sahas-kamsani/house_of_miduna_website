@@ -44,3 +44,8 @@
 
 ## Database Migration
 - Run `flask --app run:app db upgrade` to apply idempotent migration `a1b2c3d4e5f6` (creates `visitor_sessions` if not already present).
+
+## 7. Transactional Email (Resend HTTP API) & Diagnostics (`2027-01-02`)
+- **Password Reset Flow:** Added `POST /api/auth/forgot-password` & `POST /api/auth/reset-password` with 20-minute expiring tokens, `/reset-password` page, and inline **Forgot password?** form on `/account`.
+- **Resend HTTP API (`f8a251d`):** Because Render's free tier blocks outbound SMTP ports (`465`/`587` — `OSError: [Errno 101] Network is unreachable`), `backend/app/services/notifications.py` now sends via Resend (`https://api.resend.com/emails` over HTTPS `443`) whenever `RESEND_API_KEY` is configured, keeping SMTP (`465` SSL / `587` STARTTLS) as fallback.
+- **Email Logging & Health (`e41e154`):** Emits `WARNING`/`ERROR`-level logs for sent, missing-config, no-active-account, and delivery failure states so they are always visible under Gunicorn on Render. Added `email_mode` (`"resend"` | `"smtp_configured"` | `"logged_only"`) and `smtp_port` to `GET /api/health` (no secrets exposed).

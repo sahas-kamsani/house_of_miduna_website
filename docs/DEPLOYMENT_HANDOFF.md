@@ -58,9 +58,11 @@ Vercel `get_domain_config` returned `misconfigured: false`, `conflicts: []`.
 | `WHATSAPP_NUMBER` | `919398062893` | Yes |
 | `SUPPORT_EMAIL` | `varshitha@houseofmidhuna.com` | Yes |
 | `GOOGLE_CLIENT_ID` | OAuth 2.0 Web Client ID (ends with `.apps.googleusercontent.com`) | For Google Sign-In |
-| `SMTP_HOST` / `SMTP_PORT` | `smtp.hostinger.com` / `587` | For live emails |
-| `SMTP_USER` / `SMTP_FROM` | `varshitha@houseofmidhuna.com` | For live emails |
-| `SMTP_PASSWORD` | Mailbox password | For live emails |
+| `RESEND_API_KEY` | `re_...` *(recommended — Render free tier blocks outbound SMTP ports 465/587)* | For live emails |
+| `RESEND_FROM` | `House of Midhuna <varshitha@houseofmidhuna.com>` *(domain must be verified in Resend)* | For live emails |
+| `SMTP_HOST` / `SMTP_PORT` | `smtp.hostinger.com` / `587` or `465` *(SMTP fallback when `RESEND_API_KEY` is unset)* | Optional fallback |
+| `SMTP_USER` / `SMTP_FROM` | `varshitha@houseofmidhuna.com` | Optional fallback |
+| `SMTP_PASSWORD` | Mailbox password | Optional fallback |
 | `RAZORPAY_KEY_ID` | `rzp_live_...` | For live payments |
 | `RAZORPAY_KEY_SECRET` | Live Razorpay secret | For live payments |
 | `RAZORPAY_WEBHOOK_SECRET` | Strong random secret matching Razorpay Webhook | For live payments |
@@ -104,6 +106,7 @@ Vercel `get_domain_config` returned `misconfigured: false`, `conflicts: []`.
 | Vercel `~/Downloads/hom_website/frontend/frontend does not exist` | Project `rootDirectory` was set to `frontend`, causing doubled path during CLI deploy from inside `frontend/` | Cleared `rootDirectory` to `null` via Vercel API *(set back to `frontend` if switching to GitHub root auto-deploys)* |
 | Hostinger `CNAME www` conflict error | Old `CNAME www → sahas-kamsani.github.io` record still existed | Deleted old GitHub Pages `CNAME` and `A` records (`185.199.108–111.153`), then added Vercel `A` & `CNAME` |
 | Temporary `DNS_PROBE_FINISHED_NXDOMAIN` | Local/ISP negative DNS cache from the brief gap after deleting old `A` records | Confirmed `76.76.21.21` on authoritative NS, `8.8.8.8`, and `1.1.1.1`; clears automatically within 10–30 min |
+| `SMTP send failed: [Errno 101] Network is unreachable` | Render's free tier blocks outbound SMTP ports (`25`, `465`, `587`) to prevent spam | Added **Resend HTTP API** (`https://api.resend.com/emails` over HTTPS port `443`) in `backend/app/services/notifications.py` (`f8a251d`); configure `RESEND_API_KEY` + `RESEND_FROM` and verify `houseofmidhuna.com` in Resend |
 
 ---
 
@@ -146,7 +149,7 @@ pg_dump "<NEON_URI>" --format=custom --file="hom-backup-$(date +%F).dump"
 - [ ] **Enable Cloudflare R2** (`dash.cloudflare.com → R2 Object Storage → Enable`), create bucket `house-of-midhuna-media`, add `S3_*` env vars in Render, and verify `/api/health` shows `"storage_mode": "s3_r2"`
 - [ ] **Google Sign-In:** Add `https://houseofmidhuna.com` and `https://www.houseofmidhuna.com` to **Google Cloud Console → Credentials → Authorized JavaScript origins**
 - [ ] **Razorpay Live Payments:** Add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in Render; configure webhook (`payment.captured`, `order.paid`) → `https://house-of-miduna-website.onrender.com/api/webhooks/razorpay`
-- [ ] **SMTP Live Emails:** Add `SMTP_PASSWORD` for `varshitha@houseofmidhuna.com` in Render
+- [ ] **Resend Domain Verification:** Confirm `houseofmidhuna.com` DNS records show **Verified** at `https://resend.com/domains` so `varshitha@houseofmidhuna.com` sends live emails (verify `/api/health` shows `"email_mode": "resend"`)
 - [ ] **Shiprocket Live Rates:** Add `SHIPROCKET_EMAIL` & `SHIPROCKET_PASSWORD` in Render
 - [ ] **Upgrade Render to Starter ($7/mo)** before heavy traffic / daily orders (eliminates 30–50s free-tier cold-start sleep)
 - [ ] **Finalize 5 Legal Policy pages** in `https://houseofmidhuna.com/admin` → **Legal Policies CMS**

@@ -34,7 +34,8 @@ Zero VPS management required. Keep **Hostinger** for your domain (**`houseofmidh
 3. Render automatically reads [`render.yaml`](../render.yaml) and prompts you for the `sync: false` values:
    - **`DATABASE_URL`**: paste your Neon connection string from Step 1.
    - **`ADMIN_PASSWORD`**: create a **strong password** (10+ characters with uppercase, lowercase, number, and symbol — fail-fast security refuses weak/default passwords).
-   - **`SMTP_PASSWORD`**: password for your Hostinger mailbox `varshitha@houseofmidhuna.com` *(optional — can add later)*.
+   - **`RESEND_API_KEY` / `RESEND_FROM`**: Resend HTTP API credentials (recommended — Render free tier blocks outbound SMTP ports `465`/`587`). Set `RESEND_FROM=House of Midhuna <varshitha@houseofmidhuna.com>` after verifying `houseofmidhuna.com` in Resend.
+   - **`SMTP_PASSWORD`**: optional fallback for local dev or paid hosts that allow outbound SMTP.
    - Leave Razorpay / R2 / Shiprocket blank for now and add them in Steps 3 & 6.
 4. Click **Apply** and wait ~3 minutes for build + automatic **`flask db upgrade`** (creates all 23 PostgreSQL tables!).
 5. Copy your live Render API URL (e.g. `https://house-of-midhuna-api.onrender.com`).
