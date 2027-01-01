@@ -423,9 +423,9 @@ function AccountContent() {
                 {selectedWishlistIds.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const items = wishlist.filter((p) => selectedWishlistIds.includes(p.id));
-                      items.forEach((p) => {
+                      for (const p of items) {
                         addToCart({
                           product_id: p.id,
                           variant_id: p.variants?.[0]?.id || null,
@@ -442,9 +442,12 @@ function AccountContent() {
                           preorder_advance_percent: 100,
                           payment_mode: "full",
                         });
-                      });
+                        await toggleWishlist(p.id);
+                      }
+                      const removedIds = new Set(items.map((x) => x.id));
+                      setWishlist((prev) => prev.filter((w) => !removedIds.has(w.id)));
                       setSelectedWishlistIds([]);
-                      toast(`Added ${items.length} selected item(s) to bag`);
+                      toast(`Moved ${items.length} selected item(s) to bag`);
                     }}
                     className="h-9 px-4 rounded-full border border-[#45151d] text-[#45151d] text-[10px] uppercase tracking-wider hover:bg-[#45151d] hover:text-white transition-colors"
                   >
@@ -453,8 +456,9 @@ function AccountContent() {
                 )}
                 <button
                   type="button"
-                  onClick={() => {
-                    wishlist.forEach((p) => {
+                  onClick={async () => {
+                    const items = [...wishlist];
+                    for (const p of items) {
                       addToCart({
                         product_id: p.id,
                         variant_id: p.variants?.[0]?.id || null,
@@ -471,8 +475,11 @@ function AccountContent() {
                         preorder_advance_percent: 100,
                         payment_mode: "full",
                       });
-                    });
-                    toast(`Added all ${wishlist.length} wishlist item(s) to bag`);
+                      await toggleWishlist(p.id);
+                    }
+                    setWishlist([]);
+                    setSelectedWishlistIds([]);
+                    toast(`Moved all ${items.length} item(s) to bag`);
                   }}
                   className="h-9 px-4 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5 hover:bg-[#79152a] transition-colors"
                 >
@@ -485,8 +492,8 @@ function AccountContent() {
               {wishlist.map((p) => {
                 const checked = selectedWishlistIds.includes(p.id);
                 return (
-                  <div key={p.id} className="space-y-2 relative">
-                    <label className="absolute top-2.5 left-2.5 z-20 bg-white/95 rounded-md p-1 shadow cursor-pointer flex items-center">
+                  <div key={p.id} className="space-y-2">
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[#514943] cursor-pointer select-none px-1">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -498,12 +505,13 @@ function AccountContent() {
                         aria-label={`Select ${p.name}`}
                         className="accent-[#45151d] w-4 h-4"
                       />
+                      <span>Select</span>
                     </label>
                     <ProductCard product={p} />
                     <div className="flex gap-1.5">
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={async () => {
                           addToCart({
                             product_id: p.id,
                             variant_id: p.variants?.[0]?.id || null,
@@ -519,8 +527,12 @@ function AccountContent() {
                             preorder_dispatch_date: p.preorder_dispatch_date,
                             preorder_advance_percent: 100,
                             payment_mode: "full",
-                          })
-                        }
+                          });
+                          await toggleWishlist(p.id);
+                          setWishlist((prev) => prev.filter((w) => w.id !== p.id));
+                          setSelectedWishlistIds((prev) => prev.filter((id) => id !== p.id));
+                          toast(`Moved ${p.name} to bag`);
+                        }}
                         className="flex-1 h-9 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center justify-center gap-1 hover:bg-[#79152a]"
                       >
                         <ShoppingBag size={12} /> Add to Bag

@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, CreditCard, Lock, ShieldCheck, Smartphone } from "lucide-react";
+import { CheckCircle2, CreditCard, Lock, MessageCircle, ShieldCheck, Smartphone } from "lucide-react";
 import { apiFetch, getSessionId, getTrafficSource, trackEvent } from "@/lib/api";
 import { useApp } from "@/lib/context";
-import { formatINR } from "@/lib/format";
+import { buildWhatsAppLink, formatINR } from "@/lib/format";
 import type { Address, Order } from "@/lib/types";
 
 export default function CheckoutPage() {
@@ -515,6 +515,31 @@ export default function CheckoutPage() {
                 ? "Processing..."
                 : `Pay ${formatINR(quote?.payable_now || quote?.total_amount)} Securely`}
             </button>
+
+            <a
+              href={buildWhatsAppLink(
+                [
+                  "Hi House of Midhuna, I would like to place & pay for my order via WhatsApp:",
+                  ...cart.map(
+                    (i, idx) =>
+                      `${idx + 1}. ${i.name} (${i.sku}) | Size: ${i.size}${i.color ? ` | Colour: ${i.color}` : ""} | Qty: ${i.quantity} — ${formatINR(i.unit_price * i.quantity)}`
+                  ),
+                  `Subtotal: ${formatINR(quote?.subtotal)}`,
+                  `Shipping: ${quote?.shipping_charge === 0 ? "FREE" : formatINR(quote?.shipping_charge)}`,
+                  `Order Total: ${formatINR(quote?.total_amount)}`,
+                  fullName ? `Name: ${fullName}` : "",
+                  phone ? `Phone: ${phone}` : "",
+                  line1 ? `Address: ${line1}${line2 ? `, ${line2}` : ""}, ${city}, ${stateName} - ${pincode}` : pincode ? `PIN: ${pincode}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n")
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-11 rounded-full bg-[#247a5a] text-white text-[10px] uppercase tracking-[1.4px] font-medium flex items-center justify-center gap-2 hover:bg-[#1d664a] transition-colors"
+            >
+              <MessageCircle size={15} /> Order &amp; Pay via WhatsApp
+            </a>
           </div>
         </aside>
       </form>
