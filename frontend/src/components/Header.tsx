@@ -15,24 +15,12 @@ export default function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [logoUrl, setLogoUrl] = useState("/images/logo.png");
-  const [announcementText, setAnnouncementText] = useState(
-    "Delivery across India  ✦  Free shipping on orders of ₹3,999+"
-  );
 
   useEffect(() => {
     fetch("/api/content")
       .then((r) => r.json())
       .then((d) => {
         if (d?.content?.logo_url) setLogoUrl(d.content.logo_url);
-        if (d?.content?.announcement_text) {
-          const cleaned = String(d.content.announcement_text)
-            .replace(/\s*[·✦|,-]\s*Pre-Orders?\b/gi, "")
-            .replace(/\bPre-Orders?\s*[·✦|,-]\s*/gi, "")
-            .replace(/10–15/g, "7–10")
-            .replace(/10-15/g, "7–10")
-            .trim();
-          setAnnouncementText(cleaned);
-        }
       })
       .catch(() => {});
   }, []);
@@ -58,12 +46,7 @@ export default function Header() {
 
   return (
     <>
-      {/* Editorial Announcement Strip matching 98c1b89 */}
-      <aside className="bg-[#501422] text-[#fff8e9] text-center py-[7px] px-4 text-[12px] sm:text-[13px] tracking-[0.8px] leading-snug">
-        {announcementText}
-      </aside>
-
-      {/* Minimalist Header matching 98c1b89 */}
+      {/* Minimalist Header */}
       <header className="sticky top-0 z-50 bg-[#fffaf1]/95 backdrop-blur-md border-b border-[#dccbbb]/60 px-3 sm:px-[6%] py-2.5 sm:py-3">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand */}
