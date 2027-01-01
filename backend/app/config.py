@@ -83,6 +83,10 @@ class Config:
     SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
     SMTP_FROM = os.getenv("SMTP_FROM", "House of Midhuna <houseofmidhuna@gmail.com>")
 
+    # Resend HTTP API (recommended on Render free tier where outbound SMTP ports are blocked)
+    RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+    RESEND_FROM = os.getenv("RESEND_FROM", "").strip()
+
     # Google Sign-In (OAuth 2.0 Web Client ID)
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
