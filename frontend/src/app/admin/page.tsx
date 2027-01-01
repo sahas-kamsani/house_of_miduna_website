@@ -105,6 +105,10 @@ export default function AdminDashboardPage() {
   const [syncingIg, setSyncingIg] = useState(false);
   const [addingIg, setAddingIg] = useState(false);
   const [deletingIgId, setDeletingIgId] = useState<number | null>(null);
+  const [editingIgId, setEditingIgId] = useState<number | null>(null);
+  const [editingIgUrl, setEditingIgUrl] = useState("");
+  const [editingIgCaption, setEditingIgCaption] = useState("");
+  const [savingIgId, setSavingIgId] = useState<number | null>(null);
   const [contentForm, setContentForm] = useState<Record<string, any> | null>(null);
   const [customSizeInput, setCustomSizeInput] = useState("");
   const [variantColor, setVariantColor] = useState("Wine");
@@ -1617,37 +1621,131 @@ export default function AdminDashboardPage() {
               </div>
             ) : (
               <div className="divide-y divide-[#f0ece5]">
-                {(igStatus.saved_posts || []).map((post: any) => (
-                  <div key={post.id} className="py-3 flex items-center justify-between gap-3 text-xs">
-                    <div className="min-w-0">
-                      <span className="px-2 py-0.5 rounded bg-[#f6f3ec] text-[#79152a] uppercase text-[9px] font-semibold mr-2">
-                        {post.media_type}
-                      </span>
-                      <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline truncate">
-                        {post.caption || post.shortcode}
-                      </a>
-                      <p className="text-[10px] text-[#9a8f84] truncate mt-0.5">{post.permalink}</p>
+                {(igStatus.saved_posts || []).map((post: any) => {
+                  const isEditing = editingIgId === post.id;
+                  return (
+                    <div key={post.id} className="py-3 text-xs">
+                      {isEditing ? (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            setSavingIgId(post.id);
+                            try {
+                              await apiFetch(`/admin/instagram/${post.id}`, {
+                                method: "PUT",
+                                body: JSON.stringify({
+                                  url: editingIgUrl,
+                                  caption: editingIgCaption,
+                                }),
+                              });
+                              toast("Reel updated!");
+                              setEditingIgId(null);
+                              await loadAll();
+                            } catch (err: any) {
+                              toast(err.message, "error");
+                            } finally {
+                              setSavingIgId(null);
+                            }
+                          }}
+                          className="space-y-2 bg-[#faf6ef] p-3 rounded-xl border border-[#e8e2d8]"
+                        >
+                          <div className="space-y-1">
+                            <label className="block text-[10px] uppercase tracking-wider text-[#756e67]">
+                              Reel / Post URL
+                            </label>
+                            <input
+                              required
+                              value={editingIgUrl}
+                              onChange={(e) => setEditingIgUrl(e.target.value)}
+                              placeholder="https://www.instagram.com/reel/SHORTCODE/"
+                              className="w-full h-9 px-3 rounded-lg border border-[#ddd5ca] bg-white text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[10px] uppercase tracking-wider text-[#756e67]">
+                              Caption / Description
+                            </label>
+                            <input
+                              value={editingIgCaption}
+                              onChange={(e) => setEditingIgCaption(e.target.value)}
+                              placeholder="Caption or outfit description"
+                              className="w-full h-9 px-3 rounded-lg border border-[#ddd5ca] bg-white text-xs"
+                            />
+                          </div>
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="submit"
+                              disabled={savingIgId === post.id}
+                              className="h-8 px-4 rounded-full bg-[#79152a] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-60"
+                            >
+                              {savingIgId === post.id ? (
+                                <>
+                                  <RefreshCw size={11} className="animate-spin" /> Saving...
+                                </>
+                              ) : (
+                                "Save"
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingIgId === post.id}
+                              onClick={() => setEditingIgId(null)}
+                              className="h-8 px-4 rounded-full border border-[#ddd5ca] bg-white text-[#5e574f] text-[10px] uppercase tracking-wider"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className="px-2 py-0.5 rounded bg-[#f6f3ec] text-[#79152a] uppercase text-[9px] font-semibold mr-2">
+                              {post.media_type}
+                            </span>
+                            <a href={post.permalink} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline truncate">
+                              {post.caption || post.shortcode}
+                            </a>
+                            <p className="text-[10px] text-[#9a8f84] truncate mt-0.5">{post.permalink}</p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              title="Edit link & description"
+                              onClick={() => {
+                                setEditingIgId(post.id);
+                                setEditingIgUrl(post.permalink || "");
+                                setEditingIgCaption(post.caption || "");
+                              }}
+                              className="text-[#756e67] hover:text-[#79152a]"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Delete Reel"
+                              disabled={deletingIgId === post.id}
+                              onClick={async () => {
+                                setDeletingIgId(post.id);
+                                try {
+                                  await apiFetch(`/admin/instagram/${post.id}`, { method: "DELETE" });
+                                  toast("Removed Reel.");
+                                  await loadAll();
+                                } catch (err: any) {
+                                  toast(err.message, "error");
+                                } finally {
+                                  setDeletingIgId(null);
+                                }
+                              }}
+                              className="text-[#9a8f84] hover:text-rose-700 disabled:opacity-50"
+                            >
+                              {deletingIgId === post.id ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={15} />}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <button
-                      disabled={deletingIgId === post.id}
-                      onClick={async () => {
-                        setDeletingIgId(post.id);
-                        try {
-                          await apiFetch(`/admin/instagram/${post.id}`, { method: "DELETE" });
-                          toast("Removed Reel.");
-                          await loadAll();
-                        } catch (err: any) {
-                          toast(err.message, "error");
-                        } finally {
-                          setDeletingIgId(null);
-                        }
-                      }}
-                      className="text-[#9a8f84] hover:text-rose-700 shrink-0 disabled:opacity-50"
-                    >
-                      {deletingIgId === post.id ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={15} />}
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

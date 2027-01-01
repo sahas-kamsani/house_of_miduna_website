@@ -1366,10 +1366,26 @@ def admin_add_instagram_post():
 @admin_bp.put("/instagram/<int:post_id>")
 @admin_required
 def admin_update_instagram_post(post_id: int):
+    from app.services.instagram import parse_instagram_url
+
     post = db.session.get(InstagramPost, post_id)
     if not post:
         return jsonify({"error": "Instagram post not found."}), 404
     data = request.get_json(silent=True) or {}
+    if "url" in data and (data.get("url") or "").strip():
+        parsed = parse_instagram_url(data.get("url") or "")
+        if not parsed:
+            return jsonify({"error": "Please paste a valid Instagram Reel or Post URL (e.g. https://www.instagram.com/reel/CODE/)."}), 400
+        existing = InstagramPost.query.filter(
+            InstagramPost.shortcode == parsed["shortcode"],
+            InstagramPost.id != post.id,
+        ).first()
+        if existing:
+            return jsonify({"error": "Another saved Reel already uses this URL."}), 409
+        post.shortcode = parsed["shortcode"]
+        post.media_type = parsed["media_type"]
+        post.permalink = parsed["permalink"]
+        post.embed_url = parsed["embed_url"]
     if "caption" in data:
         post.caption = (data.get("caption") or "").strip() or None
     if "thumbnail_url" in data:
