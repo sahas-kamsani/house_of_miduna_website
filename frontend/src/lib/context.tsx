@@ -49,12 +49,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
+  const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const toast = useCallback((message: string, tone: "success" | "error" | "info" = "success") => {
     const id = Math.random().toString(36).slice(2);
-    setToasts((prev) => [...prev, { id, message, tone }]);
-    setTimeout(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToasts([{ id, message, tone }]);
+    toastTimerRef.current = setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+    }, 2600);
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -148,7 +151,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         product_id: incoming.product_id,
         metadata: { qty: incoming.quantity, price: incoming.unit_price },
       });
-      toast(`${incoming.name} added to your bag — continue shopping or open bag to checkout`);
+      toast(`Added ${incoming.name} to bag`);
     },
     [toast]
   );
@@ -227,12 +230,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {/* Toast Notifications */}
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[120] flex flex-col gap-2 pointer-events-none">
+      {/* Toast Notifications (single non-stacking pill) */}
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[120] w-full max-w-[92vw] sm:max-w-md flex flex-col items-center pointer-events-none px-2">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`px-5 py-3 rounded-full text-xs tracking-wide shadow-lg border backdrop-blur-md transition-all ${
+            className={`px-4 py-2.5 rounded-full text-xs text-center tracking-wide shadow-lg border backdrop-blur-md transition-all max-w-full ${
               t.tone === "error"
                 ? "bg-rose-900/95 text-white border-rose-700"
                 : t.tone === "info"

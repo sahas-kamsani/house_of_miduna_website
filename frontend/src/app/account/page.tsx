@@ -53,11 +53,12 @@ function AccountContent() {
         },
       });
       googleBtnRef.current.innerHTML = "";
+      const btnWidth = Math.min(320, Math.max(200, (googleBtnRef.current.parentElement?.clientWidth || 260) - 4));
       g.accounts.id.renderButton(googleBtnRef.current, {
         theme: "outline",
         size: "large",
         shape: "pill",
-        width: 340,
+        width: btnWidth,
         text: authMode === "register" ? "signup_with" : "continue_with",
       });
     };
@@ -216,7 +217,7 @@ function AccountContent() {
                 key={m.id}
                 type="button"
                 onClick={() => setAuthMode(m.id)}
-                className={`py-2.5 px-2 rounded-full text-[11px] font-medium uppercase tracking-[1.2px] leading-none transition-colors whitespace-nowrap ${
+                className={`py-2.5 px-1 sm:px-2 rounded-full text-[9.5px] sm:text-[11px] font-medium uppercase tracking-[0.5px] sm:tracking-[1.2px] leading-none transition-colors whitespace-nowrap ${
                   authMode === m.id
                     ? "bg-[#45151d] text-white shadow-sm"
                     : "text-[#5e574f] hover:text-[#45151d]"
@@ -288,7 +289,7 @@ function AccountContent() {
               <span className="h-px flex-1 bg-[#e8e2d8]" />
             </div>
             {googleClientId ? (
-              <div ref={googleBtnRef} className="flex justify-center" />
+              <div ref={googleBtnRef} className="flex justify-center w-full max-w-full overflow-hidden" />
             ) : (
               <button
                 type="button"
