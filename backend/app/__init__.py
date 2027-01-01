@@ -108,6 +108,8 @@ def create_app(test_config: dict | None = None):
             "payments_mode": payment_mode(),
             "shipping_mode": "shiprocket_live" if app.config["SHIPROCKET_EMAIL"] else "simulated",
             "storage_mode": "s3_r2" if is_cloud_storage_enabled() else "local_disk",
+            "email_mode": "smtp_configured" if app.config.get("SMTP_HOST") else "logged_only",
+            "smtp_port": app.config.get("SMTP_PORT") if app.config.get("SMTP_HOST") else None,
         })
 
     @app.errorhandler(404)

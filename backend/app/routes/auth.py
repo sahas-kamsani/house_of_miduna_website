@@ -402,6 +402,10 @@ def forgot_password():
     # Always return generic message to avoid leaking which emails exist
     generic_msg = "If an account exists with this email, a password reset link has been sent."
     if not user or not user.is_active:
+        current_app.logger.warning(
+            "Forgot-password requested for %s, but no active account was found.",
+            email,
+        )
         return jsonify({"message": generic_msg}), 200
 
     token, expires = generate_magic_token()
