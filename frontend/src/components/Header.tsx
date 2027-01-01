@@ -24,7 +24,15 @@ export default function Header() {
       .then((r) => r.json())
       .then((d) => {
         if (d?.content?.logo_url) setLogoUrl(d.content.logo_url);
-        if (d?.content?.announcement_text) setAnnouncementText(d.content.announcement_text);
+        if (d?.content?.announcement_text) {
+          const cleaned = String(d.content.announcement_text)
+            .replace(/\s*[·✦|,-]\s*Pre-Orders?\b/gi, "")
+            .replace(/\bPre-Orders?\s*[·✦|,-]\s*/gi, "")
+            .replace(/10–15/g, "7–10")
+            .replace(/10-15/g, "7–10")
+            .trim();
+          setAnnouncementText(cleaned);
+        }
       })
       .catch(() => {});
   }, []);

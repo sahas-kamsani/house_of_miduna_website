@@ -3,7 +3,7 @@ from app.extensions import db
 from app.models import SiteSetting
 
 DEFAULT_SITE_CONTENT = {
-    "announcement_text": "Delivery across India · 7–10 days · Sarees · Dresses · Frocks · Pre-Orders",
+    "announcement_text": "Delivery across India · 7–10 days · Sarees · Dresses · Frocks",
     "marquee_items": [
         "New Arrivals",
         "Sarees",
