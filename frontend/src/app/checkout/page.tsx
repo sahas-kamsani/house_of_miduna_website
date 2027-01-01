@@ -365,7 +365,18 @@ export default function CheckoutPage() {
               </label>
               <label className="text-[10px] uppercase tracking-wider text-[#756e67]">
                 Mobile / WhatsApp Number *
-                <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98XXXXXXXX" className="mt-1 w-full h-11 px-3.5 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]" />
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  title="Enter a valid 10-digit mobile number"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder="10-digit mobile number"
+                  className="mt-1 w-full h-11 px-3.5 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+                />
               </label>
               <label className="text-[10px] uppercase tracking-wider text-[#756e67]">
                 6-Digit PIN Code *

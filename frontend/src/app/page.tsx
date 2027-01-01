@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
+import PageLoader from "@/components/PageLoader";
 import { apiFetch } from "@/lib/api";
 import type { Category, Product } from "@/lib/types";
 
@@ -135,11 +136,7 @@ export default function HomePage() {
 
         {/* 3-Column Editorial Grid */}
         {loading ? (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-8">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div key={n} className="aspect-[3/4] bg-[#f6ecdc] animate-pulse" />
-            ))}
-          </div>
+          <PageLoader label="Loading collection..." />
         ) : filteredProducts.length === 0 ? (
           <p className="py-12 text-sm text-[#895a21]">No pieces found in this category yet.</p>
         ) : (

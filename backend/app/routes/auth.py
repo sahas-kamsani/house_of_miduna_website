@@ -93,6 +93,10 @@ def register():
         return jsonify({"error": "Password must be at least 6 characters."}), 400
     if not full_name:
         return jsonify({"error": "Full name is required."}), 400
+    if phone and not re.fullmatch(r"\d{10,12}", re.sub(r"[\s+\-()]", "", phone)):
+        return jsonify({"error": "Please enter a valid 10-digit mobile number."}), 400
+    if alternate_phone and not re.fullmatch(r"\d{10,12}", re.sub(r"[\s+\-()]", "", alternate_phone)):
+        return jsonify({"error": "Please enter a valid alternate mobile number."}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email already exists."}), 409
 

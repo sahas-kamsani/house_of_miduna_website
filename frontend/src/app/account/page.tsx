@@ -234,7 +234,18 @@ function AccountContent() {
             {authMode === "register" && (
               <>
                 <input required placeholder="Full Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
-                <input required placeholder="Mobile / WhatsApp Number *" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  title="Enter a valid 10-digit mobile number"
+                  placeholder="Mobile / WhatsApp Number (10 digits) *"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
+                />
                 <div className="grid grid-cols-2 gap-2.5">
                   <select value={gender} onChange={(e) => setGender(e.target.value)} className="h-11 px-3 rounded-xl border border-[#ddd5ca] text-sm bg-white text-[#2c2724] focus:outline-none focus:border-[#79152a]">
                     <option value="">Gender</option>
@@ -253,7 +264,17 @@ function AccountContent() {
                     ))}
                   </select>
                 </div>
-                <input placeholder="Alternate Mobile (optional)" value={alternatePhone} onChange={(e) => setAlternatePhone(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  title="Enter a valid 10-digit mobile number"
+                  placeholder="Alternate Mobile (10 digits, optional)"
+                  value={alternatePhone}
+                  onChange={(e) => setAlternatePhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
+                />
               </>
             )}
             <input
@@ -653,8 +674,27 @@ function AccountContent() {
               <div className="grid sm:grid-cols-2 gap-3">
                 <input required placeholder="Label (Home / Office)" value={addrForm.label} onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
                 <input required placeholder="Full Name" value={addrForm.full_name} onChange={(e) => setAddrForm({ ...addrForm, full_name: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
-                <input required placeholder="Phone" value={addrForm.phone} onChange={(e) => setAddrForm({ ...addrForm, phone: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
-                <input required placeholder="PIN Code" value={addrForm.pincode} onChange={(e) => setAddrForm({ ...addrForm, pincode: e.target.value })} className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  placeholder="Phone (10 digits)"
+                  value={addrForm.phone}
+                  onChange={(e) => setAddrForm({ ...addrForm, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                  className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm"
+                />
+                <input
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  placeholder="PIN Code (6 digits)"
+                  value={addrForm.pincode}
+                  onChange={(e) => setAddrForm({ ...addrForm, pincode: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+                  className="h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm"
+                />
               </div>
               <input required placeholder="Address Line 1" value={addrForm.line1} onChange={(e) => setAddrForm({ ...addrForm, line1: e.target.value })} className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] text-sm" />
               <div className="grid sm:grid-cols-2 gap-3">

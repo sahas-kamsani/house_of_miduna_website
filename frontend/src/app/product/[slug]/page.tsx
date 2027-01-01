@@ -422,7 +422,7 @@ export default function ProductDetailPage() {
                     ? "Available for Pre-Order"
                     : activeVariant && activeVariant.stock_qty <= 3
                     ? `Only ${activeVariant.stock_qty} left in stock!`
-                    : "In Stock & Ready to Prepare"}
+                    : "In Stock"}
                 </span>
               ) : (
                 <span className="text-rose-700 font-medium">

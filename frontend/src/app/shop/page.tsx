@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Filter, Search, X } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
+import PageLoader from "@/components/PageLoader";
 import { apiFetch, trackEvent } from "@/lib/api";
 import type { Category, Product } from "@/lib/types";
 
@@ -287,11 +288,7 @@ function ShopContent() {
         {/* Product Grid */}
         <div className="lg:col-span-9">
           {loading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div key={n} className="aspect-[3/4] rounded-xl bg-[#eee7dc] animate-pulse" />
-              ))}
-            </div>
+            <PageLoader label="Loading collection..." />
           ) : products.length === 0 ? (
             <div className="py-20 text-center bg-[#f6f3ec] rounded-2xl border border-[#e8e2d8]">
               <p className="font-serif-display text-3xl text-[#2c2724]">
