@@ -180,16 +180,6 @@ function ShopContent() {
             {cat.name}
           </button>
         ))}
-        <button
-          onClick={() => setParam("preorder", preorder === "true" ? "" : "true")}
-          className={`h-9 px-5 rounded-full text-[10px] uppercase tracking-[1.4px] border transition-colors ${
-            preorder === "true"
-              ? "bg-[#c79a52] text-white border-[#c79a52]"
-              : "border-[#c79a52]/60 text-[#7a5a26] hover:bg-[#c79a52]/10"
-          }`}
-        >
-          Pre-Orders Only
-        </button>
       </div>
 
       <div className="grid lg:grid-cols-12 gap-8">

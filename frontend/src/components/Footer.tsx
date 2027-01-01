@@ -36,7 +36,7 @@ export default function Footer() {
         Delivery across India in 7–10 days.
       </p>
       <div className="flex flex-wrap justify-center gap-5 pt-2 text-[11px] uppercase tracking-[1.8px] text-[#fff8e9]/70">
-        <Link href="/shop" className="hover:text-[#efd296]">Shop All</Link>
+        <Link href="/#shop" className="hover:text-[#efd296]">Shop All</Link>
         <Link href="/track-order" className="hover:text-[#efd296]">Track Order</Link>
         <Link href="/support" className="hover:text-[#efd296]">FAQ &amp; Support</Link>
         <Link href="/policies/privacy-policy" className="hover:text-[#efd296]">Privacy</Link>
