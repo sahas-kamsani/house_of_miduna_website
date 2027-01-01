@@ -385,3 +385,61 @@ def delete_address(address_id: int):
     db.session.delete(address)
     db.session.commit()
     return jsonify({"deleted": True})
+
+
+@auth_bp.post("/forgot-password")
+def forgot_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    if not email or "@" not in email:
+        return jsonify({"error": "Please enter a valid email address."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    # Always return generic message to avoid leaking which emails exist
+    generic_msg = "If an account exists with this email, a password reset link has been sent."
+    if not user or not user.is_active:
+        return jsonify({"message": generic_msg}), 200
+
+    token, expires = generate_magic_token()
+    user.magic_token = token
+    user.magic_token_expires_at = expires
+    db.session.commit()
+
+    base_url = (current_app.config.get("FRONTEND_URL") or "https://houseofmidhuna.com").rstrip("/")
+    reset_url = f"{base_url}/reset-password?token={token}"
+    send_notification(
+        "email",
+        user.email,
+        "Reset Your House of Midhuna Password",
+        f"Hi {user.full_name},\n\nClick the link below to reset your password (valid for 20 minutes):\n\n{reset_url}\n\nIf you did not request this, you can safely ignore this email.\n\n— House of Midhuna",
+    )
+    return jsonify({"message": generic_msg}), 200
+
+
+@auth_bp.post("/reset-password")
+def reset_password():
+    data = request.get_json(silent=True) or {}
+    token = (data.get("token") or "").strip()
+    new_password = data.get("new_password") or ""
+
+    if not token:
+        return jsonify({"error": "Reset token is required."}), 400
+    if len(new_password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters."}), 400
+
+    user = User.query.filter_by(magic_token=token).first()
+    if not user or not user.magic_token_expires_at:
+        return jsonify({"error": "Invalid or expired reset link. Please request a new one."}), 400
+
+    expires = _to_utc(user.magic_token_expires_at)
+    if not expires or expires < datetime.now(timezone.utc):
+        user.magic_token = None
+        user.magic_token_expires_at = None
+        db.session.commit()
+        return jsonify({"error": "This reset link has expired. Please request a new one."}), 400
+
+    user.password_hash = hash_password(new_password)
+    user.magic_token = None
+    user.magic_token_expires_at = None
+    db.session.commit()
+    return jsonify({"reset": True, "message": "Password updated successfully. You can now sign in."}), 200

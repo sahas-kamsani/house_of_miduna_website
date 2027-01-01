@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Heart, LogOut, MapPin, Package, Plus, ShoppingBag, Sparkles, Trash2, User } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
+import PageLoader from "@/components/PageLoader";
 import { apiFetch, getSessionId } from "@/lib/api";
 import { useApp } from "@/lib/context";
 import { formatDate, formatINR, statusBadgeClass, statusLabel } from "@/lib/format";
@@ -19,6 +20,10 @@ function AccountContent() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotMsg, setForgotMsg] = useState("");
+  const [accountDataLoading, setAccountDataLoading] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [alternatePhone, setAlternatePhone] = useState("");
@@ -110,15 +115,18 @@ function AccountContent() {
 
   const loadAccountData = () => {
     if (!user) return;
-    apiFetch<{ orders: Order[]; addresses: Address[] }>("/auth/me")
-      .then((d) => {
-        setOrders(d.orders || []);
-        setAddresses(d.addresses || []);
-      })
-      .catch(() => {});
-    apiFetch<{ products: Product[] }>("/wishlist")
-      .then((d) => setWishlist(d.products || []))
-      .catch(() => {});
+    setAccountDataLoading(true);
+    Promise.all([
+      apiFetch<{ orders: Order[]; addresses: Address[] }>("/auth/me")
+        .then((d) => {
+          setOrders(d.orders || []);
+          setAddresses(d.addresses || []);
+        })
+        .catch(() => {}),
+      apiFetch<{ products: Product[] }>("/wishlist")
+        .then((d) => setWishlist(d.products || []))
+        .catch(() => {}),
+    ]).finally(() => setAccountDataLoading(false));
   };
 
   useEffect(() => {
@@ -184,7 +192,9 @@ function AccountContent() {
     toast("Address removed.");
   };
 
-  if (authLoading) return <div className="py-24 text-center text-sm text-[#756e67]">Loading account...</div>;
+  if (authLoading || (user && accountDataLoading && orders.length === 0 && wishlist.length === 0 && addresses.length === 0)) {
+    return <PageLoader label="Loading your account..." />;
+  }
 
   if (!user) {
     return (
@@ -279,7 +289,63 @@ function AccountContent() {
             >
               {busy ? "Please wait..." : authMode === "login" ? "Sign In" : "Create Account"}
             </button>
+            {authMode === "login" && (
+              <div className="text-right">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotOpen((o) => !o);
+                    setForgotEmail(email);
+                    setForgotMsg("");
+                  }}
+                  className="text-[11px] text-[#79152a] hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
           </form>
+
+          {authMode === "login" && forgotOpen && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                setForgotMsg("");
+                try {
+                  const res = await apiFetch<{ message: string }>("/auth/forgot-password", {
+                    method: "POST",
+                    body: JSON.stringify({ email: forgotEmail }),
+                  });
+                  setForgotMsg(res.message);
+                  toast("Reset link sent if account exists.");
+                } catch (err: any) {
+                  toast(err.message || "Could not send reset link.", "error");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="p-4 rounded-2xl bg-[#f6f3ec] border border-[#e8e2d8] space-y-2.5 text-xs"
+            >
+              <p className="font-medium text-[#2c2724]">Reset your password via email</p>
+              <input
+                type="email"
+                required
+                placeholder="Enter your registered email"
+                value={forgotEmail}
+                onChange={(e) => setForgotEmail(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-white border border-[#ddd5ca] text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full h-9 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider disabled:opacity-50"
+              >
+                Send Reset Link
+              </button>
+              {forgotMsg && <p className="text-emerald-800 text-[11px]">{forgotMsg}</p>}
+            </form>
+          )}
 
           {/* Divider & Google Sign-In */}
           <div className="space-y-3">

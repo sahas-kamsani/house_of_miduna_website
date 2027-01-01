@@ -96,3 +96,39 @@ def test_register_stores_myntra_profile_fields(client):
     assert user["date_of_birth"] == "1996-05-14"
     assert user["location"] == "Hyderabad"
     assert user["preferred_size"] == "M"
+
+
+def test_forgot_and_reset_password_flow(app, client):
+    from app.models import User
+
+    fp = client.post("/api/auth/forgot-password", json={"email": "divya.rao@test.com"})
+    assert fp.status_code == 200
+
+    with app.app_context():
+        u = User.query.filter_by(email="divya.rao@test.com").first()
+        # User from previous test is isolated by DB fixture; register inside this test instead
+        assert u is None
+
+    client.post(
+        "/api/auth/register",
+        json={"full_name": "Reset Tester", "email": "reset@test.com", "password": "OldPassword1!"},
+    )
+    fp2 = client.post("/api/auth/forgot-password", json={"email": "reset@test.com"})
+    assert fp2.status_code == 200
+
+    with app.app_context():
+        u = User.query.filter_by(email="reset@test.com").first()
+        assert u is not None and u.magic_token is not None
+        token = u.magic_token
+
+    rp = client.post(
+        "/api/auth/reset-password",
+        json={"token": token, "new_password": "NewPassword2!"},
+    )
+    assert rp.status_code == 200
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "reset@test.com", "password": "NewPassword2!"},
+    )
+    assert login.status_code == 200
