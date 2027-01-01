@@ -68,9 +68,6 @@ function TrackOrderContent() {
       <div className="text-center mb-10">
         <p className="text-[10px] uppercase tracking-[2.6px] text-[#756e67] mb-2">Live Status</p>
         <h1 className="font-serif-display text-4xl sm:text-5xl">Track Your Order</h1>
-        <p className="text-xs text-[#756e67] mt-2">
-          Try sample order <strong>HOM-2026-1002</strong> or <strong>HOM-2026-1003</strong> (Pre-order).
-        </p>
       </div>
 
       <form
