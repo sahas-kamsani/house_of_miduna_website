@@ -97,8 +97,8 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
                         "estimated_delivery": "7–10 business days",
                         "mode": "shiprocket_live",
                     }
-        except Exception:
-            pass
+        except Exception as exc:
+            current_app.logger.warning("Shiprocket pincode check failed for %s: %s", clean, exc)
 
     # Realistic India serviceability fallback (demo/dev mode)
     zone_name, base_fee, eta_min, eta_max = ZONE_MAP.get(

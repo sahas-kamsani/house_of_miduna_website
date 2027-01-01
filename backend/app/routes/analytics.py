@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from app.auth_utils import optional_auth
 from app.extensions import db
 from app.models import AnalyticsEvent, VisitorSession
@@ -97,8 +97,8 @@ def _upsert_visitor(session_id: str, event_type: str, path: str, source: str, ut
             if ip and not visitor.ip_address:
                 visitor.ip_address = ip
             visitor.last_seen_at = now
-    except Exception:
-        pass
+    except Exception as exc:
+        current_app.logger.warning("Visitor upsert failed for session %s: %s", session_id, exc)
 
 
 @analytics_bp.post("/event")

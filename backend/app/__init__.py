@@ -110,6 +110,30 @@ def create_app(test_config: dict | None = None):
             "storage_mode": "s3_r2" if is_cloud_storage_enabled() else "local_disk",
         })
 
+    @app.errorhandler(404)
+    def handle_404(_err):
+        return jsonify({"error": "Not found."}), 404
+
+    @app.errorhandler(405)
+    def handle_405(_err):
+        return jsonify({"error": "Method not allowed."}), 405
+
+    @app.errorhandler(500)
+    def handle_500(err):
+        db.session.rollback()
+        app.logger.exception("Unhandled 500 error: %s", err)
+        return jsonify({"error": "Something went wrong on our server. Please try again."}), 500
+
+    @app.errorhandler(Exception)
+    def handle_unexpected_exception(err):
+        from werkzeug.exceptions import HTTPException
+
+        if isinstance(err, HTTPException):
+            return jsonify({"error": err.description or err.name}), err.code or 500
+        db.session.rollback()
+        app.logger.exception("Unhandled exception: %s", err)
+        return jsonify({"error": "Unexpected server error. Please try again."}), 500
+
     @app.after_request
     def add_security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"

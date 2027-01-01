@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from app.auth_utils import auth_required, optional_auth
 from app.extensions import db
 from app.models import Cart, CartItem, Coupon, Product, ProductVariant, WishlistItem
@@ -21,8 +21,8 @@ def evaluate_coupon(code: str, subtotal: float, has_preorder: bool = False):
                 exp = exp.replace(tzinfo=timezone.utc)
             if exp < datetime.now(timezone.utc):
                 return None, 0.0, "This coupon has expired."
-        except Exception:
-            pass
+        except Exception as exc:
+            current_app.logger.warning("Invalid coupon expires_at for %s: %s", coupon.code, exc)
     if coupon.usage_limit and coupon.used_count >= coupon.usage_limit:
         return None, 0.0, "This coupon has reached its usage limit."
     if subtotal < (coupon.min_order_amount or 0):
