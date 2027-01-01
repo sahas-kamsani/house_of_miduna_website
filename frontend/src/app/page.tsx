@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import PageLoader from "@/components/PageLoader";
+import InstagramReelsSection, { type InstagramFeedItem } from "@/components/InstagramReelsSection";
 import { apiFetch } from "@/lib/api";
 import type { Category, Product } from "@/lib/types";
 
@@ -14,6 +15,9 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [siteContent, setSiteContent] = useState<Record<string, any> | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [igPosts, setIgPosts] = useState<InstagramFeedItem[]>([]);
+  const [igMeta, setIgMeta] = useState<{ handle?: string; profile_url?: string }>({});
+  const [reelsLoading, setReelsLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
@@ -29,6 +33,14 @@ export default function HomePage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+
+    apiFetch<{ handle?: string; profile_url?: string; posts?: InstagramFeedItem[] }>("/instagram/feed")
+      .then((igRes) => {
+        setIgPosts(igRes.posts || []);
+        setIgMeta({ handle: igRes.handle, profile_url: igRes.profile_url });
+      })
+      .catch(() => {})
+      .finally(() => setReelsLoading(false));
   }, []);
 
   const heroImage = siteContent?.hero_image ? String(siteContent.hero_image).trim() : "";
@@ -157,7 +169,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ==================== 3. OUR STORY — BY VARSHITHA (98c1b89) ==================== */}
+      {/* ==================== 3. INSTAGRAM REELS & HIGHLIGHTS ==================== */}
+      <InstagramReelsSection
+        posts={igPosts}
+        loading={reelsLoading}
+        handle={igMeta.handle}
+        profileUrl={igMeta.profile_url}
+      />
+
+      {/* ==================== 4. OUR STORY — BY VARSHITHA (98c1b89) ==================== */}
       <section
         id="story"
         className="bg-[#f6ecdc] px-[7%] md:px-[12%] py-14 md:py-20 scroll-mt-20"

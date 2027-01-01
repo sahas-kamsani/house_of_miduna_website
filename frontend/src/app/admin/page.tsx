@@ -103,6 +103,8 @@ export default function AdminDashboardPage() {
   const [newIgUrl, setNewIgUrl] = useState("");
   const [newIgCaption, setNewIgCaption] = useState("");
   const [syncingIg, setSyncingIg] = useState(false);
+  const [addingIg, setAddingIg] = useState(false);
+  const [deletingIgId, setDeletingIgId] = useState<number | null>(null);
   const [contentForm, setContentForm] = useState<Record<string, any> | null>(null);
   const [customSizeInput, setCustomSizeInput] = useState("");
   const [variantColor, setVariantColor] = useState("Wine");
@@ -1541,6 +1543,7 @@ export default function AdminDashboardPage() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                setAddingIg(true);
                 try {
                   await apiFetch("/admin/instagram", {
                     method: "POST",
@@ -1549,9 +1552,11 @@ export default function AdminDashboardPage() {
                   setNewIgUrl("");
                   setNewIgCaption("");
                   toast("Instagram Reel added to homepage!");
-                  loadAll();
+                  await loadAll();
                 } catch (err: any) {
                   toast(err.message, "error");
+                } finally {
+                  setAddingIg(false);
                 }
               }}
               className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-3"
@@ -1573,16 +1578,40 @@ export default function AdminDashboardPage() {
                 placeholder="Optional caption / outfit label"
                 className="w-full h-10 px-3 rounded-lg border border-[#ddd5ca] text-xs"
               />
-              <button type="submit" className="w-full h-10 rounded-full bg-[#79152a] text-white text-xs uppercase tracking-wider">
-                Add to Homepage
+              <button
+                type="submit"
+                disabled={addingIg}
+                className="w-full h-10 rounded-full bg-[#79152a] text-white text-xs uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {addingIg ? (
+                  <>
+                    <RefreshCw size={12} className="animate-spin" /> Adding...
+                  </>
+                ) : (
+                  "Add to Homepage"
+                )}
               </button>
             </form>
           </div>
 
           {/* Saved Embeds */}
           <div className="lg:col-span-7 bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-4">
-            <h3 className="font-serif-display text-2xl">Saved Instagram Reels &amp; Posts</h3>
-            {(igStatus?.saved_posts || []).length === 0 ? (
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-serif-display text-2xl">Saved Instagram Reels &amp; Posts</h3>
+              <a
+                href="/#reels"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10px] uppercase tracking-wider text-[#79152a] hover:underline"
+              >
+                View on Homepage ↗
+              </a>
+            </div>
+            {loading && !igStatus ? (
+              <div className="py-10 flex items-center justify-center gap-2 text-xs text-[#895a21]">
+                <RefreshCw size={14} className="animate-spin" /> Loading saved reels...
+              </div>
+            ) : (igStatus?.saved_posts || []).length === 0 ? (
               <div className="bg-[#f6f3ec] rounded-xl p-8 text-center text-xs text-[#756e67]">
                 No Reel URLs added yet. Paste a link on the left (e.g. from your Instagram app → Share → Copy link) to display real videos on the homepage!
               </div>
@@ -1600,14 +1629,22 @@ export default function AdminDashboardPage() {
                       <p className="text-[10px] text-[#9a8f84] truncate mt-0.5">{post.permalink}</p>
                     </div>
                     <button
+                      disabled={deletingIgId === post.id}
                       onClick={async () => {
-                        await apiFetch(`/admin/instagram/${post.id}`, { method: "DELETE" });
-                        toast("Removed Reel.");
-                        loadAll();
+                        setDeletingIgId(post.id);
+                        try {
+                          await apiFetch(`/admin/instagram/${post.id}`, { method: "DELETE" });
+                          toast("Removed Reel.");
+                          await loadAll();
+                        } catch (err: any) {
+                          toast(err.message, "error");
+                        } finally {
+                          setDeletingIgId(null);
+                        }
                       }}
-                      className="text-[#9a8f84] hover:text-rose-700 shrink-0"
+                      className="text-[#9a8f84] hover:text-rose-700 shrink-0 disabled:opacity-50"
                     >
-                      <Trash2 size={15} />
+                      {deletingIgId === post.id ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={15} />}
                     </button>
                   </div>
                 ))}

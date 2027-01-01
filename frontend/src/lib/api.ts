@@ -56,6 +56,12 @@ export async function apiFetch<T = any>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
+  const method = (options.method || "GET").toUpperCase();
+  if (method === "GET") {
+    headers["Cache-Control"] = "no-cache";
+    headers["Pragma"] = "no-cache";
+  }
+
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
