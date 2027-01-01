@@ -15,7 +15,7 @@ function AccountContent() {
   const { user, authLoading, loginWithToken, logout, toast } = useApp();
 
   // Auth states
-  const [authMode, setAuthMode] = useState<"login" | "register" | "magic">("login");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -25,7 +25,6 @@ function AccountContent() {
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [location, setLocation] = useState("");
   const [preferredSize, setPreferredSize] = useState("");
-  const [magicPreview, setMagicPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
   const googleBtnRef = React.useRef<HTMLDivElement | null>(null);
@@ -127,7 +126,6 @@ function AccountContent() {
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setMagicPreview("");
     try {
       if (authMode === "login") {
         const res = await apiFetch<{ token: string; user: any }>("/auth/login", {
@@ -136,7 +134,7 @@ function AccountContent() {
         });
         loginWithToken(res.token, res.user);
         toast(`Welcome back, ${res.user.full_name}!`);
-      } else if (authMode === "register") {
+      } else {
         const res = await apiFetch<{ token: string; user: any }>("/auth/register", {
           method: "POST",
           body: JSON.stringify({
@@ -154,13 +152,6 @@ function AccountContent() {
         });
         loginWithToken(res.token, res.user);
         toast("Account created successfully!");
-      } else {
-        const res = await apiFetch<{ message: string; demo_magic_link?: string }>("/auth/magic-link/request", {
-          method: "POST",
-          body: JSON.stringify({ email, full_name: fullName }),
-        });
-        toast(res.message);
-        if (res.demo_magic_link) setMagicPreview(res.demo_magic_link);
       }
     } catch (err: any) {
       toast(err.message, "error");
@@ -200,18 +191,17 @@ function AccountContent() {
           <div className="text-center">
             <img src="/images/logo.png" alt="House of Midhuna" className="h-16 mx-auto mb-3 object-contain" />
             <h1 className="font-serif-display text-3xl text-[#2c2724]">
-              {authMode === "login" ? "Welcome Back" : authMode === "register" ? "Join the House" : "Email Magic Link"}
+              {authMode === "login" ? "Welcome Back" : "Join the House"}
             </h1>
             <p className="text-xs text-[#756e67] mt-1">
               Manage orders, saved addresses &amp; wishlist
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-1 bg-[#f6f3ec] p-1 rounded-full">
+          <div className="grid grid-cols-2 gap-1 bg-[#f6f3ec] p-1 rounded-full">
             {([
               { id: "login", label: "Sign In" },
               { id: "register", label: "Register" },
-              { id: "magic", label: "Magic Link" },
             ] as const).map((m) => (
               <button
                 key={m.id}
@@ -262,22 +252,20 @@ function AccountContent() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
             />
-            {authMode !== "magic" && (
-              <input
-                type="password"
-                required
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
-              />
-            )}
+            <input
+              type="password"
+              required
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
+            />
             <button
               type="submit"
               disabled={busy}
               className="w-full h-12 rounded-full bg-[#45151d] text-white text-[11px] font-medium uppercase tracking-[1.6px] hover:bg-[#79152a] disabled:opacity-50 transition-colors"
             >
-              {busy ? "Please wait..." : authMode === "login" ? "Sign In" : authMode === "register" ? "Create Account" : "Send Sign-In Link"}
+              {busy ? "Please wait..." : authMode === "login" ? "Sign In" : "Create Account"}
             </button>
           </form>
 
@@ -309,17 +297,8 @@ function AccountContent() {
             )}
           </div>
 
-          {magicPreview && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-              <p className="font-semibold">Demo Mode (no SMTP set):</p>
-              <a href={magicPreview} className="underline text-[#79152a] break-all">
-                Click here to sign in instantly ↗
-              </a>
-            </div>
-          )}
-
           <div className="border-t border-[#e8e2d8] pt-4 text-[11px] text-[#756e67] text-center">
-            <p>Shoppers can also use Guest Checkout or Email Magic Link.</p>
+            <p>Shoppers can also use Guest Checkout.</p>
           </div>
         </div>
       </div>

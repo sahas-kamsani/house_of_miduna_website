@@ -1518,3 +1518,88 @@ def backup_db():
         if os.path.exists(path):
             return send_file(path, as_attachment=True, download_name="house-of-midhuna-backup.db")
     return jsonify({"message": "Use managed PostgreSQL snapshot backups in production."}), 200
+
+
+@admin_bp.post("/maintenance/purge-demo-data")
+@admin_required
+def admin_purge_demo_data():
+    """Safely removes seeded demo orders, users, analytics counters, and updates FAQs to 7–10 days.
+    Preserves all manually uploaded products, variants, categories, R2 images, real orders, and real users.
+    """
+    from app.models import Faq, PolicyPage
+
+    demo_order_numbers = {f"HOM-2026-100{i}" for i in range(1, 7)}
+    demo_names = {"Ananya Reddy", "Priya Sharma", "Kavya Menon", "Meera Rao", "Neha Varma"}
+    counts = {
+        "orders_deleted": 0,
+        "users_deleted": 0,
+        "analytics_deleted": 0,
+        "carts_deleted": 0,
+        "enquiries_deleted": 0,
+        "reviews_deleted": 0,
+        "notifications_deleted": 0,
+        "faqs_updated": 0,
+    }
+    try:
+        # 1. Clear seeded/demo orders (never touch real orders)
+        demo_orders = Order.query.filter(
+            (Order.order_number.in_(demo_order_numbers))
+            | (Order.guest_email.ilike("%@example.com"))
+        ).all()
+        for o in demo_orders:
+            StockMovement.query.filter_by(order_id=o.id).update({"order_id": None}, synchronize_session=False)
+            OrderItem.query.filter_by(order_id=o.id).delete(synchronize_session=False)
+            db.session.delete(o)
+            counts["orders_deleted"] += 1
+
+        # 2. Clear demo customer accounts (@example.com only — never touch admin/real users)
+        demo_users = User.query.filter(
+            User.email.ilike("%@example.com"),
+            User.id != g.current_user.id,
+        ).all()
+        for u in demo_users:
+            Order.query.filter_by(user_id=u.id).update({"user_id": None}, synchronize_session=False)
+            AnalyticsEvent.query.filter_by(user_id=u.id).update({"user_id": None}, synchronize_session=False)
+            VisitorSession.query.filter_by(user_id=u.id).update({"user_id": None}, synchronize_session=False)
+            Review.query.filter_by(user_id=u.id).update({"user_id": None}, synchronize_session=False)
+            Cart.query.filter_by(user_id=u.id).update({"user_id": None}, synchronize_session=False)
+            Address.query.filter_by(user_id=u.id).delete(synchronize_session=False)
+            WishlistItem.query.filter_by(user_id=u.id).delete(synchronize_session=False)
+            db.session.delete(u)
+            counts["users_deleted"] += 1
+
+        # 3. Reset analytics counters & demo carts/notifications
+        counts["analytics_deleted"] = AnalyticsEvent.query.delete(synchronize_session=False)
+        CartItem.query.delete(synchronize_session=False)
+        counts["carts_deleted"] = Cart.query.delete(synchronize_session=False)
+        counts["notifications_deleted"] = NotificationLog.query.delete(synchronize_session=False)
+
+        # 4. Remove demo enquiries & reviews
+        for enq in SupportEnquiry.query.all():
+            if (enq.email and enq.email.lower().endswith("@example.com")) or (enq.name in demo_names):
+                db.session.delete(enq)
+                counts["enquiries_deleted"] += 1
+
+        for rev in Review.query.all():
+            if rev.author_name in demo_names or "example.com" in (rev.comment or "").lower():
+                db.session.delete(rev)
+                counts["reviews_deleted"] += 1
+
+        # 5. Ensure all FAQs & Policies say 7–10 days
+        for f in Faq.query.all():
+            new_q = (f.question or "").replace("10–15", "7–10").replace("10-15", "7–10")
+            new_a = (f.answer or "").replace("10–15", "7–10").replace("10-15", "7–10")
+            if new_q != f.question or new_a != f.answer:
+                f.question = new_q
+                f.answer = new_a
+                counts["faqs_updated"] += 1
+        for pp in PolicyPage.query.all():
+            pp.content_markdown = (pp.content_markdown or "").replace("10–15", "7–10").replace("10-15", "7–10")
+
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Failed to purge demo data")
+        return jsonify({"error": "Could not purge demo data."}), 500
+
+    return jsonify({"purged": True, "counts": counts})

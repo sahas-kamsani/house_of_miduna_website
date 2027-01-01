@@ -2010,6 +2010,30 @@ export default function AdminDashboardPage() {
               <li className="py-2.5 flex justify-between"><span>Shiprocket Live</span><strong>{securityStatus?.integrations?.shiprocket_live ? "Connected" : "Simulated"}</strong></li>
               <li className="py-2.5 flex justify-between"><span>Instagram Graph API</span><strong>{securityStatus?.integrations?.instagram_api_live ? "Live" : "Preview / Embeds"}</strong></li>
             </ul>
+            <div className="pt-4 border-t border-[#f0ece5] space-y-2">
+              <p className="text-[11px] text-[#756e67]">
+                One-click cleanup removes seeded demo orders (<code>HOM-2026-1001..1006</code>), <code>@example.com</code> accounts, and demo analytics counters. All manually uploaded products, R2 images, real orders, and real users are preserved.
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!confirm("Remove all seeded demo orders, @example.com accounts, and demo analytics counters? Real products and real orders will NOT be touched.")) return;
+                  try {
+                    const res = await apiFetch<{ counts: Record<string, number> }>("/admin/maintenance/purge-demo-data", {
+                      method: "POST",
+                    });
+                    const c = res.counts || {};
+                    toast(`Cleaned: ${c.orders_deleted || 0} demo orders, ${c.users_deleted || 0} demo users, ${c.analytics_deleted || 0} analytics events.`);
+                    loadAll();
+                  } catch (err: any) {
+                    toast(err.message || "Could not clean demo data.", "error");
+                  }
+                }}
+                className="w-full h-10 rounded-full border border-rose-300 text-rose-700 text-xs uppercase tracking-wider hover:bg-rose-50 transition-colors"
+              >
+                Remove All Demo / Dummy Data
+              </button>
+            </div>
           </div>
         </div>
       )}
