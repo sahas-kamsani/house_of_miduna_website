@@ -2165,18 +2165,25 @@ export default function AdminDashboardPage() {
                 <span className="text-[10px] uppercase tracking-wider font-semibold text-[#45151d]">
                   Sizes, Colours &amp; Stock Matrix
                 </span>
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <datalist id="hom-color-presets">
+                    {["Emerald Green", "Parrot Green", "Forest Green", "Teal Blue", "Peacock Blue", "Royal Blue", "Navy Blue", "Mustard Yellow", "Lime Yellow", "Maroon", "Wine", "Red", "Rani Pink", "Magenta", "Blush Pink", "Peach", "Coral", "Rust", "Lavender", "Ivory", "Cream", "Beige", "Brown", "Gold", "Black"].map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
                   <input
+                    list="hom-color-presets"
                     value={variantColor}
                     onChange={(e) => setVariantColor(e.target.value)}
-                    placeholder="Colour name"
-                    className="h-8 w-28 px-2 rounded border border-[#ddd5ca] bg-white"
+                    placeholder="Exact colour name"
+                    className="h-8 w-36 px-2 rounded border border-[#ddd5ca] bg-white"
                   />
                   <input
                     type="color"
                     value={variantHex}
                     onChange={(e) => setVariantHex(e.target.value)}
                     className="h-8 w-8 rounded border border-[#ddd5ca] cursor-pointer"
+                    title="Pick exact colour shade"
                   />
                   <input
                     type="number"
@@ -2186,6 +2193,28 @@ export default function AdminDashboardPage() {
                     className="h-8 w-14 px-2 rounded border border-[#ddd5ca] bg-white"
                     title="Default stock for new/bulk sizes"
                   />
+                  {(editingProduct.variants || []).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cname = variantColor.trim();
+                        if (!cname) {
+                          toast("Enter a colour name first.", "error");
+                          return;
+                        }
+                        const updated = (editingProduct.variants || []).map((v: any) => ({
+                          ...v,
+                          color: cname,
+                          color_hex: variantHex,
+                        }));
+                        setEditingProduct({ ...editingProduct, variants: updated });
+                        toast(`Applied "${cname}" to all ${updated.length} size rows`);
+                      }}
+                      className="h-8 px-2.5 rounded border border-[#45151d] text-[#45151d] text-[10px] uppercase tracking-wider hover:bg-[#45151d] hover:text-white transition-colors"
+                    >
+                      Apply to all rows
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -2348,21 +2377,33 @@ export default function AdminDashboardPage() {
                         {m.type === "video" ? <div className="w-full h-full bg-black text-white text-[9px] flex items-center justify-center">VIDEO</div> : <img src={m.url} alt="" className="w-full h-full object-cover" />}
                         <button type="button" onClick={() => setEditingProduct({ ...editingProduct, media: editingProduct.media.filter((_: any, idx: number) => idx !== i) })} className="absolute top-0.5 right-0.5 bg-black/70 text-white w-4 h-4 rounded-full text-[10px] flex items-center justify-center">×</button>
                       </div>
-                      <select
+                      <input
+                        list={`hom-media-colors-${editingProduct.id || "new"}`}
                         value={m.color || ""}
+                        placeholder="All colours"
                         onChange={(e) => {
                           const nextMedia = [...(editingProduct.media || [])];
                           nextMedia[i] = { ...nextMedia[i], color: e.target.value || null };
                           setEditingProduct({ ...editingProduct, media: nextMedia });
                         }}
-                        title="Assign this image to a specific colour"
-                        className="w-full h-6 px-1 rounded border border-[#ddd5ca] bg-white text-[9px]"
-                      >
-                        <option value="">All colours</option>
-                        {prodColors.map((cn) => (
-                          <option key={cn} value={cn}>{cn}</option>
-                        ))}
-                      </select>
+                        title="Pick or type exact colour for this image"
+                        className="w-full h-6 px-1.5 rounded border border-[#ddd5ca] bg-white text-[9px]"
+                      />
+                      {i === 0 && (
+                        <datalist id={`hom-media-colors-${editingProduct.id || "new"}`}>
+                          {Array.from(
+                            new Set([
+                              ...prodColors,
+                              "Emerald Green", "Parrot Green", "Forest Green", "Teal Blue",
+                              "Peacock Blue", "Royal Blue", "Navy Blue", "Mustard Yellow",
+                              "Maroon", "Wine", "Red", "Rani Pink", "Magenta", "Peach",
+                              "Ivory", "Cream", "Beige", "Brown", "Gold", "Black",
+                            ])
+                          ).map((cn) => (
+                            <option key={cn} value={cn} />
+                          ))}
+                        </datalist>
+                      )}
                     </div>
                   );
                 })}
