@@ -1749,6 +1749,8 @@ export default function AdminDashboardPage() {
               ["badge_bestseller_label", "Product Tag: Bestseller Label"],
               ["badge_preorder_label", "Product Tag: Pre-Order Label"],
               ["badge_discount_format", "Discount Tag Format (e.g. -{pct}% or {pct}% OFF)"],
+              ["about_eyebrow", "Our Story Eyebrow"],
+              ["about_title", "Our Story Heading"],
             ].map(([key, label]) => (
               <label key={key} className="block text-[10px] uppercase tracking-wider text-[#756e67]">
                 {label}
@@ -1759,6 +1761,24 @@ export default function AdminDashboardPage() {
                 />
               </label>
             ))}
+            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
+              Our Story — Paragraph 1
+              <textarea
+                rows={3}
+                value={contentForm.about_body ?? ""}
+                onChange={(e) => setContentForm({ ...contentForm, about_body: e.target.value })}
+                className="mt-1 w-full p-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+              />
+            </label>
+            <label className="md:col-span-2 block text-[10px] uppercase tracking-wider text-[#756e67]">
+              Our Story — Paragraph 2 (optional)
+              <textarea
+                rows={3}
+                value={contentForm.about_body2 ?? ""}
+                onChange={(e) => setContentForm({ ...contentForm, about_body2: e.target.value })}
+                className="mt-1 w-full p-3 rounded-lg border border-[#ddd5ca] text-sm normal-case text-[#2c2724]"
+              />
+            </label>
             <label className="md:col-span-2 flex items-center gap-2 text-xs text-[#2c2724] bg-[#f6f3ec] border border-[#e8e2d8] rounded-xl px-4 py-3 cursor-pointer">
               <input
                 type="checkbox"

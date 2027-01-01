@@ -166,19 +166,21 @@ export default function HomePage() {
           />
           <div className="flex-1 text-center md:text-left">
             <small className="block text-[11px] sm:text-[12px] uppercase tracking-[2.6px] text-[#895a21] font-medium">
-              Our story
+              {siteContent?.about_eyebrow || "Our story"}
             </small>
             <h2 className="font-serif-display font-medium text-[clamp(40px,4vw,72px)] leading-none text-[#501422] mt-3 mb-6">
-              By Varshitha
+              {siteContent?.about_title || "By Varshitha"}
             </h2>
-            <p className="text-[16px] leading-[1.7] text-[#501422]/90 mb-4">
-              At House of Midhuna, we love seeing a familiar detail in a new setting. A woven
-              Paithani border swings at the hem of a frock. Lotus motifs catch the light as you turn.
+            <p className="text-[16px] leading-[1.7] text-[#501422]/90 mb-4 whitespace-pre-line">
+              {siteContent?.about_body ||
+                "At House of Midhuna, we love seeing a familiar detail in a new setting. A woven Paithani border swings at the hem of a frock. Lotus motifs catch the light as you turn."}
             </p>
-            <p className="text-[16px] leading-[1.7] text-[#501422]/90 mb-6">
-              From a silk saree for a wedding to a gathered dress for Sunday lunch, our collection
-              brings those details into the moments you dress for.
-            </p>
+            {(siteContent?.about_body2 !== "") && (
+              <p className="text-[16px] leading-[1.7] text-[#501422]/90 mb-6 whitespace-pre-line">
+                {siteContent?.about_body2 ||
+                  "From a silk saree for a wedding to a gathered dress for Sunday lunch, our collection brings those details into the moments you dress for."}
+              </p>
+            )}
             <div className="flex flex-wrap justify-center md:justify-start gap-6 text-[15px] text-[#501422]">
               <a
                 href="https://www.instagram.com/wardrobewins_3107/"
