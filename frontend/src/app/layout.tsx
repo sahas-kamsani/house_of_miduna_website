@@ -9,9 +9,27 @@ import PageTracker from "@/components/PageTracker";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://houseofmidhuna.com"),
-  title: "House of Midhuna | Dress Your Confidence",
+  title: "House of Midhuna | Sarees, Dresses & Frocks by Varshitha",
   description:
-    "House of Midhuna — sarees, dresses, frocks, ethnic, western, fusion & daily wear for women. Dress Your Confidence.",
+    "House of Midhuna by Varshitha — shop silk sarees, embroidered dresses, and Paithani frocks for women with 7–10 day delivery across India.",
+  keywords: [
+    "House of Midhuna",
+    "House of Midhuna by Varshitha",
+    "houseofmidhuna",
+    "silk sarees online India",
+    "Kanjeevaram sarees",
+    "cotton sarees",
+    "embroidered dresses for women",
+    "Paithani frocks",
+    "women ethnic wear Hyderabad",
+  ],
+  alternates: {
+    canonical: "https://houseofmidhuna.com/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "48x48" },
@@ -45,6 +63,45 @@ export default function RootLayout({
         <link
           href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Jost:wght@300;400;500;600&display=swap"
           rel="stylesheet"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "Organization",
+                  name: "House of Midhuna",
+                  alternateName: "House of Midhuna by Varshitha",
+                  url: "https://houseofmidhuna.com",
+                  logo: "https://houseofmidhuna.com/icon-192.png",
+                  email: "varshitha@houseofmidhuna.com",
+                  sameAs: [
+                    "https://www.instagram.com/wardrobewins_3107/",
+                    "https://www.youtube.com/@Varshithagoud3107",
+                  ],
+                  contactPoint: {
+                    "@type": "ContactPoint",
+                    telephone: "+91-93980-62893",
+                    contactType: "customer service",
+                    areaServed: "IN",
+                    availableLanguage: ["English", "Telugu", "Hindi"],
+                  },
+                },
+                {
+                  "@type": "WebSite",
+                  name: "House of Midhuna",
+                  url: "https://houseofmidhuna.com",
+                  potentialAction: {
+                    "@type": "SearchAction",
+                    target: "https://houseofmidhuna.com/shop?q={search_term_string}",
+                    "query-input": "required name=search_term_string",
+                  },
+                },
+              ],
+            }),
+          }}
         />
         <script
           dangerouslySetInnerHTML={{
