@@ -3,6 +3,7 @@ import {
   buildWhatsAppLink,
   formatDate,
   formatINR,
+  nearestColorName,
   statusBadgeClass,
   statusLabel,
   WHATSAPP_NUMBER,
@@ -38,5 +39,12 @@ describe("format utilities", () => {
   it("formats ISO dates and handles empty values gracefully", () => {
     expect(formatDate("")).toBe("");
     expect(formatDate("2026-12-30T10:00:00Z")).toContain("2026");
+  });
+
+  it("maps picked hex colors to the nearest readable color name", () => {
+    expect(nearestColorName("#79152a")).toBe("Wine");
+    expect(nearestColorName("#2bd891")).toBe("Mint Green");
+    expect(nearestColorName("#092f19")).toBe("Bottle Green");
+    expect(nearestColorName("#059669")).toBe("Emerald Green");
   });
 });

@@ -41,7 +41,7 @@ import {
 } from "recharts";
 import { apiFetch, getToken } from "@/lib/api";
 import { useApp } from "@/lib/context";
-import { formatDate, formatINR, statusBadgeClass, statusLabel } from "@/lib/format";
+import { formatDate, formatINR, nearestColorName, statusBadgeClass, statusLabel } from "@/lib/format";
 import type {
   Category,
   Coupon,
@@ -2181,9 +2181,13 @@ export default function AdminDashboardPage() {
                   <input
                     type="color"
                     value={variantHex}
-                    onChange={(e) => setVariantHex(e.target.value)}
+                    onChange={(e) => {
+                      const hex = e.target.value;
+                      setVariantHex(hex);
+                      setVariantColor(nearestColorName(hex));
+                    }}
                     className="h-8 w-8 rounded border border-[#ddd5ca] cursor-pointer"
-                    title="Pick exact colour shade"
+                    title="Pick exact colour shade — name updates automatically"
                   />
                   <input
                     type="number"
@@ -2292,10 +2296,12 @@ export default function AdminDashboardPage() {
                                 type="color"
                                 value={v.color_hex || "#79152a"}
                                 onChange={(e) => {
+                                  const hex = e.target.value;
                                   const copy = [...editingProduct.variants];
-                                  copy[idx] = { ...copy[idx], color_hex: e.target.value };
+                                  copy[idx] = { ...copy[idx], color_hex: hex, color: nearestColorName(hex) };
                                   setEditingProduct({ ...editingProduct, variants: copy });
                                 }}
+                                title="Pick colour — name updates automatically"
                                 className="h-6 w-6 rounded border border-[#ddd5ca] cursor-pointer shrink-0"
                               />
                               <input
