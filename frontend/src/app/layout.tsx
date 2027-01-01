@@ -8,14 +8,25 @@ import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import PageTracker from "@/components/PageTracker";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://houseofmidhuna.com"),
   title: "House of Midhuna | Dress Your Confidence",
   description:
-    "House of Midhuna — sarees, dresses, frocks, pre-orders, ethnic, western, fusion & daily wear for women. Dress Your Confidence.",
+    "House of Midhuna — sarees, dresses, frocks, ethnic, western, fusion & daily wear for women. Dress Your Confidence.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon-48x48.png", type: "image/png", sizes: "48x48" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
+  },
   openGraph: {
     title: "House of Midhuna | Dress Your Confidence",
     description:
       "Dress Your Confidence. Wear who you are — beautifully. Fashion, beauty & travel by Varshitha.",
     type: "website",
+    images: [{ url: "/images/logo.png", width: 512, height: 512, alt: "House of Midhuna" }],
   },
 };
 
