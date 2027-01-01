@@ -52,7 +52,7 @@ export default function HomePage() {
   return (
     <div className="bg-[#fffaf1] text-[#501422]">
       {/* ==================== 1. SINGLE EDITORIAL HERO BANNER ==================== */}
-      <section className="relative isolate overflow-hidden bg-[#370b15] text-[#fff8e9] h-[590px] md:h-[clamp(540px,48vw,780px)] flex items-end md:items-center px-[6%] md:px-[9%] pb-20 md:pb-0">
+      <section className="relative isolate overflow-hidden bg-[#370b15] text-[#fff8e9] h-[460px] sm:h-[560px] md:h-[clamp(540px,48vw,780px)] flex items-end md:items-center px-[5%] md:px-[9%] pb-14 sm:pb-16 md:pb-0">
         {/* Background Portrait */}
         <img
           id="portrait"

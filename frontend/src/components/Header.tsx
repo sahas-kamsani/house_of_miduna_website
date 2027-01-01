@@ -56,23 +56,23 @@ export default function Header() {
       </aside>
 
       {/* Minimalist Header matching 98c1b89 */}
-      <header className="sticky top-0 z-50 bg-[#fffaf1]/95 backdrop-blur-md border-b border-[#dccbbb]/60 px-[5%] sm:px-[6%] py-3">
-        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-50 bg-[#fffaf1]/95 backdrop-blur-md border-b border-[#dccbbb]/60 px-3 sm:px-[6%] py-2.5 sm:py-3">
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0 overflow-visible pr-1">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0 overflow-visible pr-1">
             <img
               src={logoUrl}
               alt="House of Midhuna"
-              className="h-[50px] sm:h-[58px] w-auto object-contain mix-blend-multiply shrink-0"
+              className="h-[38px] sm:h-[54px] w-auto object-contain mix-blend-multiply shrink-0"
             />
             <div className="text-left leading-tight whitespace-nowrap">
               <span
-                className="block text-[20px] sm:text-[26px] text-[#501422] tracking-[0.02em] leading-[1.15]"
+                className="block text-[15px] sm:text-[24px] text-[#501422] tracking-[0.02em] leading-[1.15]"
                 style={{ fontFamily: "Georgia, 'Cormorant Garamond', serif", fontVariant: "small-caps" }}
               >
                 House of Midhuna
               </span>
-              <small className="block text-[9px] sm:text-[10px] uppercase tracking-[3.4px] text-[#895a21] font-medium mt-0.5">
+              <small className="block text-[8px] sm:text-[10px] uppercase tracking-[2px] sm:tracking-[3.4px] text-[#895a21] font-medium mt-0.5">
                 By Varshitha
               </small>
             </div>
@@ -97,19 +97,19 @@ export default function Header() {
           </nav>
 
           {/* Right Tools */}
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0 text-[#501422]">
+          <div className="flex items-center gap-1 sm:gap-3.5 shrink-0 text-[#501422]">
             <button
               onClick={() => setSearchOpen(!searchOpen)}
               aria-label="Search"
               className="p-1.5 hover:opacity-70 transition-opacity"
             >
-              <Search size={21} strokeWidth={1.5} />
+              <Search size={19} className="sm:w-[21px] sm:h-[21px]" strokeWidth={1.5} />
             </button>
 
             <Link
               href="/account"
               aria-label="Account"
-              className="p-1.5 hover:opacity-70 transition-opacity"
+              className="hidden sm:inline-flex p-1.5 hover:opacity-70 transition-opacity"
             >
               <User size={21} strokeWidth={1.5} />
             </Link>
