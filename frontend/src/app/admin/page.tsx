@@ -1650,6 +1650,69 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
+          {/* Dedicated Homepage Banner Image Upload / Edit / Delete */}
+          <div className="bg-[#f6f3ec] border border-[#e8e2d8] rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <div className="w-32 h-24 rounded-xl overflow-hidden bg-[#370b15] border border-[#ddd5ca] shrink-0 flex items-center justify-center">
+              {contentForm.hero_image ? (
+                <img src={contentForm.hero_image} alt="Banner preview" className="w-full h-full object-cover object-top" />
+              ) : (
+                <span className="text-[10px] text-[#efd296]/80 text-center px-2">No banner image</span>
+              )}
+            </div>
+            <div className="flex-1 w-full space-y-2">
+              <p className="text-[10px] uppercase tracking-wider font-semibold text-[#45151d]">
+                Homepage Banner Image (Single Image)
+              </p>
+              <input
+                value={contentForm.hero_image ?? ""}
+                onChange={(e) => setContentForm({ ...contentForm, hero_image: e.target.value })}
+                placeholder="Upload below or paste image URL..."
+                className="w-full h-9 px-3 rounded-lg bg-white border border-[#ddd5ca] text-xs text-[#2c2724]"
+              />
+              <div className="flex flex-wrap gap-2">
+                <label className="cursor-pointer h-8 px-4 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider inline-flex items-center gap-1.5 hover:bg-[#79152a]">
+                  <Upload size={12} /> Upload Banner Image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        const fd = new FormData();
+                        fd.append("file", file);
+                        const res = await apiFetch<{ url: string }>("/uploads", { method: "POST", body: fd });
+                        const next = { ...contentForm, hero_image: res.url };
+                        setContentForm(next);
+                        await apiFetch("/admin/content", { method: "PUT", body: JSON.stringify({ content: next }) });
+                        toast("Banner image uploaded & saved live!");
+                      } catch (err: any) {
+                        toast(err.message || "Failed to upload banner image.", "error");
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {contentForm.hero_image && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirm("Remove the homepage banner image?")) return;
+                      const next = { ...contentForm, hero_image: "" };
+                      setContentForm(next);
+                      await apiFetch("/admin/content", { method: "PUT", body: JSON.stringify({ content: next }) });
+                      toast("Banner image removed.");
+                    }}
+                    className="h-8 px-4 rounded-full border border-rose-300 text-rose-700 text-[10px] uppercase tracking-wider hover:bg-rose-50 inline-flex items-center gap-1"
+                  >
+                    <Trash2 size={12} /> Delete Banner
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="grid md:grid-cols-2 gap-4 text-xs">
             {[
               ["hero_eyebrow", "Hero Eyebrow"],

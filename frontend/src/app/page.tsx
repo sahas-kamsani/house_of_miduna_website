@@ -12,6 +12,7 @@ export default function HomePage() {
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [siteContent, setSiteContent] = useState<Record<string, any> | null>(null);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -23,12 +24,13 @@ export default function HomePage() {
         setProducts(prodRes.products || []);
         setCategories(catRes.categories || []);
         setSiteContent(cmsRes.content || null);
+        setHeroImgFailed(false);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const heroImage = siteContent?.hero_image || "/images/saree-kanjeevaram.jpg";
+  const heroImage = siteContent?.hero_image ? String(siteContent.hero_image).trim() : "";
   const heroEyebrow = siteContent?.hero_eyebrow || "✧   The festive edit";
 
   const filteredProducts = products.filter((p) => {
@@ -52,16 +54,19 @@ export default function HomePage() {
     <div className="bg-[#fffaf1] text-[#501422]">
       {/* ==================== 1. SINGLE EDITORIAL HERO BANNER ==================== */}
       <section className="relative isolate overflow-hidden bg-[#370b15] text-[#fff8e9] h-[460px] sm:h-[560px] md:h-[clamp(540px,48vw,780px)] flex items-end md:items-center px-[5%] md:px-[9%] pb-14 sm:pb-16 md:pb-0">
-        {/* Background Portrait */}
-        <img
-          id="portrait"
-          key={heroImage}
-          src={heroImage}
-          alt={siteContent?.hero_line1 ? `${siteContent.hero_line1} ${siteContent.hero_highlight || ""}`.trim() : "House of Midhuna"}
-          fetchPriority="high"
-          decoding="async"
-          className="absolute right-0 top-0 h-full w-full md:w-[60%] object-cover object-[50%_18%] -z-20 transition-opacity duration-500"
-        />
+        {/* Background Portrait (only renders once CMS content loads; hides cleanly if removed or broken) */}
+        {heroImage && !heroImgFailed && (
+          <img
+            id="portrait"
+            key={heroImage}
+            src={heroImage}
+            alt={siteContent?.hero_line1 ? `${siteContent.hero_line1} ${siteContent.hero_highlight || ""}`.trim() : "House of Midhuna"}
+            fetchPriority="high"
+            decoding="async"
+            onError={() => setHeroImgFailed(true)}
+            className="absolute right-0 top-0 h-full w-full md:w-[60%] object-cover object-[50%_18%] -z-20 transition-opacity duration-500"
+          />
+        )}
         {/* Wine gradient overlay */}
         <div
           aria-hidden="true"
