@@ -39,7 +39,11 @@ def _s3_client():
         "region_name": cfg.get("S3_REGION") or "auto",
     }
     if cfg.get("S3_ENDPOINT_URL"):
-        kwargs["endpoint_url"] = cfg["S3_ENDPOINT_URL"]
+        endpoint = cfg["S3_ENDPOINT_URL"].rstrip("/")
+        bucket = (cfg.get("S3_BUCKET") or "").strip("/")
+        if bucket and endpoint.endswith(f"/{bucket}"):
+            endpoint = endpoint[: -(len(bucket) + 1)]
+        kwargs["endpoint_url"] = endpoint
     return boto3.client(**kwargs)
 
 
@@ -108,9 +112,17 @@ def save_media_file(file_storage) -> dict:
 
 def list_media_files() -> dict:
     if is_cloud_storage_enabled():
+        from botocore.exceptions import ClientError
+
         bucket = current_app.config["S3_BUCKET"]
         client = _s3_client()
-        resp = client.list_objects_v2(Bucket=bucket, Prefix="uploads/")
+        try:
+            resp = client.list_objects_v2(Bucket=bucket, Prefix="uploads/")
+        except ClientError as exc:
+            code = (exc.response.get("Error") or {}).get("Code", "")
+            if code in ("NoSuchKey", "404"):
+                return {"assets": [], "total": 0, "storage": "s3_r2"}
+            raise
         assets = []
         for obj in sorted(resp.get("Contents") or [], key=lambda x: x["LastModified"], reverse=True):
             key = obj["Key"]
