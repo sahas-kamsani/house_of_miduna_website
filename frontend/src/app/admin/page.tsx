@@ -1021,14 +1021,27 @@ export default function AdminDashboardPage() {
                   <div className="flex gap-2 mt-3">
                     <button
                       onClick={() => {
+                        const normalizeVariantColor = (rawColor: string | undefined, hex: string | undefined) => {
+                          const safeHex = hex || "#79152a";
+                          const detected = nearestColorName(safeHex);
+                          const c = (rawColor || "").trim();
+                          if (!c || c.toLowerCase() === "default") return detected;
+                          if (c.toLowerCase() === "wine" && detected !== "Wine" && detected !== "Maroon" && detected !== "Burgundy") {
+                            return detected;
+                          }
+                          return c;
+                        };
                         const cloned = {
                           ...p,
                           media: (p.media || []).map((m: any) => ({ ...m })),
-                          variants: (p.variants || []).map((v: any) => ({ ...v })),
+                          variants: (p.variants || []).map((v: any) => ({
+                            ...v,
+                            color: normalizeVariantColor(v.color, v.color_hex),
+                          })),
                           custom_badges: [...(p.custom_badges || [])],
                         };
-                        const firstColor = cloned.variants[0]?.color || p.colors?.[0]?.name || "Default";
                         const firstHex = cloned.variants[0]?.color_hex || p.colors?.[0]?.hex || "#79152a";
+                        const firstColor = cloned.variants[0]?.color || normalizeVariantColor(p.colors?.[0]?.name, firstHex);
                         setVariantColor(firstColor);
                         setVariantHex(firstHex);
                         setEditingProduct(cloned);
@@ -2181,6 +2194,11 @@ export default function AdminDashboardPage() {
                   <input
                     type="color"
                     value={variantHex}
+                    onInput={(e) => {
+                      const hex = (e.target as HTMLInputElement).value;
+                      setVariantHex(hex);
+                      setVariantColor(nearestColorName(hex));
+                    }}
                     onChange={(e) => {
                       const hex = e.target.value;
                       setVariantHex(hex);
@@ -2201,11 +2219,13 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        const cname = variantColor.trim();
-                        if (!cname) {
-                          toast("Enter a colour name first.", "error");
-                          return;
-                        }
+                        const detected = nearestColorName(variantHex);
+                        const raw = variantColor.trim();
+                        const cname =
+                          !raw || (raw.toLowerCase() === "wine" && detected !== "Wine" && detected !== "Maroon" && detected !== "Burgundy")
+                            ? detected
+                            : raw;
+                        setVariantColor(cname);
                         const updated = (editingProduct.variants || []).map((v: any) => ({
                           ...v,
                           color: cname,
@@ -2295,6 +2315,12 @@ export default function AdminDashboardPage() {
                               <input
                                 type="color"
                                 value={v.color_hex || "#79152a"}
+                                onInput={(e) => {
+                                  const hex = (e.target as HTMLInputElement).value;
+                                  const copy = [...editingProduct.variants];
+                                  copy[idx] = { ...copy[idx], color_hex: hex, color: nearestColorName(hex) };
+                                  setEditingProduct({ ...editingProduct, variants: copy });
+                                }}
                                 onChange={(e) => {
                                   const hex = e.target.value;
                                   const copy = [...editingProduct.variants];
