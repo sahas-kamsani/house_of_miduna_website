@@ -30,7 +30,6 @@ export default function HomePage() {
 
   const heroImage = siteContent?.hero_image || "/images/saree-kanjeevaram.jpg";
   const heroEyebrow = siteContent?.hero_eyebrow || "✧   The festive edit";
-  const heroHref = siteContent?.hero_cta_link || "/shop";
 
   const filteredProducts = products.filter((p) => {
     if (activeFilter === "all") return true;
@@ -88,14 +87,6 @@ export default function HomePage() {
             {siteContent?.hero_cta1 || "Shop the collection"} &nbsp; ⟶
           </a>
         </div>
-
-        {/* Shop CTA Link */}
-        <Link
-          href={heroHref}
-          className="absolute bottom-7 md:bottom-[5%] right-[6%] text-[10px] sm:text-[12px] uppercase tracking-[2.4px] border-b border-[#fff8e9] pb-1 hover:opacity-75 transition-opacity"
-        >
-          Shop this look &nbsp; ↗
-        </Link>
       </section>
 
       {/* ==================== 2. THE COLLECTION (Live Backend Catalog) ==================== */}
