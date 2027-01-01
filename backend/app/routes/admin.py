@@ -5,9 +5,11 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, Response, current_app, g, jsonify, request, send_file
-from app.auth_utils import admin_required
+from sqlalchemy.orm.attributes import flag_modified
+from app.auth_utils import admin_required, hash_password
 from app.extensions import db
 from app.models import (
+    Address,
     AnalyticsEvent,
     Cart,
     CartItem,
@@ -25,6 +27,7 @@ from app.models import (
     StockMovement,
     SupportEnquiry,
     User,
+    VisitorSession,
     WishlistItem,
 )
 from app.services.inventory import (
@@ -277,8 +280,8 @@ def admin_create_product():
         size_chart_json=data.get("size_chart"),
         base_price=float(data.get("base_price") or 0),
         compare_at_price=float(data["compare_at_price"]) if data.get("compare_at_price") else None,
-        delivery_days_min=int(data.get("delivery_days_min") or 10),
-        delivery_days_max=int(data.get("delivery_days_max") or 15),
+        delivery_days_min=int(data.get("delivery_days_min") or 7),
+        delivery_days_max=int(data.get("delivery_days_max") or 10),
         is_active=bool(data.get("is_active", True)),
         is_new_arrival=bool(data.get("is_new_arrival", False)),
         is_bestseller=bool(data.get("is_bestseller", False)),
@@ -346,7 +349,8 @@ def admin_update_product(product_id: int):
     if "compare_at_price" in data:
         product.compare_at_price = float(data["compare_at_price"]) if data["compare_at_price"] else None
     if "media" in data:
-        product.media_json = data["media"]
+        product.media_json = list(data["media"] or [])
+        flag_modified(product, "media_json")
     if "size_chart" in data:
         product.size_chart_json = data["size_chart"]
 
@@ -764,7 +768,7 @@ def admin_create_whatsapp_order():
         total_amount=total,
         amount_paid=amount_paid,
         balance_due=balance_due,
-        estimated_delivery_text="10–15 business days",
+        estimated_delivery_text="7–10 business days",
         notes=(data.get("notes") or "Logged from WhatsApp chat.").strip(),
     )
     db.session.add(order)
@@ -1019,11 +1023,14 @@ def admin_refund_order(order_id: int):
     return jsonify({"order": _serialize_admin_order(order), "refund": res})
 
 
-# ---------- CUSTOMERS ----------
+# ---------- CUSTOMERS & USERS (RBAC) ----------
+ALLOWED_ROLES = {"customer", "staff", "admin", "super_admin"}
+
+
 @admin_bp.get("/customers")
 @admin_required
 def admin_list_customers():
-    users = User.query.filter_by(role="customer").order_by(User.created_at.desc()).all()
+    users = User.query.order_by(User.created_at.desc()).all()
     results = []
     for u in users:
         u_orders = Order.query.filter((Order.user_id == u.id) | (Order.guest_email == u.email)).all()
@@ -1033,6 +1040,143 @@ def admin_list_customers():
         row["total_spend"] = round(spend, 2)
         results.append(row)
     return jsonify({"customers": results})
+
+
+@admin_bp.get("/users")
+@admin_required
+def admin_list_users():
+    return admin_list_customers()
+
+
+@admin_bp.post("/users")
+@admin_required
+def admin_create_user():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    full_name = (data.get("full_name") or "").strip()
+    phone = (data.get("phone") or "").strip() or None
+    password = data.get("password") or ""
+    role = (data.get("role") or "customer").strip().lower()
+
+    if not email or "@" not in email:
+        return jsonify({"error": "A valid email address is required."}), 400
+    if not full_name:
+        return jsonify({"error": "Full name is required."}), 400
+    if len(password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters."}), 400
+    if role not in ALLOWED_ROLES:
+        return jsonify({"error": f"Role must be one of: {', '.join(sorted(ALLOWED_ROLES))}."}), 400
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "A user with this email already exists."}), 409
+
+    user = User(
+        email=email,
+        full_name=full_name,
+        phone=phone,
+        password_hash=hash_password(password),
+        role=role,
+        is_active=bool(data.get("is_active", True)),
+    )
+    db.session.add(user)
+    db.session.commit()
+    row = user.to_dict()
+    row["order_count"] = 0
+    row["total_spend"] = 0.0
+    return jsonify({"user": row}), 201
+
+
+@admin_bp.put("/users/<int:user_id>")
+@admin_required
+def admin_update_user(user_id: int):
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify({"error": "User not found."}), 404
+    data = request.get_json(silent=True) or {}
+    if "full_name" in data and (data.get("full_name") or "").strip():
+        user.full_name = data["full_name"].strip()
+    if "phone" in data:
+        user.phone = (data.get("phone") or "").strip() or None
+    if "role" in data:
+        role = (data.get("role") or "").strip().lower()
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": f"Role must be one of: {', '.join(sorted(ALLOWED_ROLES))}."}), 400
+        if user.id == g.current_user.id and role not in ("admin", "super_admin"):
+            return jsonify({"error": "You cannot remove admin access from your own account."}), 400
+        user.role = role
+    if "is_active" in data:
+        if user.id == g.current_user.id and not data["is_active"]:
+            return jsonify({"error": "You cannot deactivate your own account."}), 400
+        user.is_active = bool(data["is_active"])
+    if data.get("password"):
+        if len(data["password"]) < 6:
+            return jsonify({"error": "New password must be at least 6 characters."}), 400
+        user.password_hash = hash_password(data["password"])
+    db.session.commit()
+    return jsonify({"user": user.to_dict()})
+
+
+@admin_bp.delete("/users/<int:user_id>")
+@admin_required
+def admin_delete_user(user_id: int):
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify({"error": "User not found."}), 404
+    if user.id == g.current_user.id:
+        return jsonify({"error": "You cannot delete your own account."}), 400
+    try:
+        Order.query.filter_by(user_id=user_id).update({"user_id": None}, synchronize_session=False)
+        AnalyticsEvent.query.filter_by(user_id=user_id).update({"user_id": None}, synchronize_session=False)
+        VisitorSession.query.filter_by(user_id=user_id).update({"user_id": None}, synchronize_session=False)
+        Review.query.filter_by(user_id=user_id).update({"user_id": None}, synchronize_session=False)
+        Cart.query.filter_by(user_id=user_id).update({"user_id": None}, synchronize_session=False)
+        Address.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        WishlistItem.query.filter_by(user_id=user_id).delete(synchronize_session=False)
+        db.session.delete(user)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Failed to delete user %s", user_id)
+        return jsonify({"error": "Could not delete user."}), 500
+    return jsonify({"deleted": True})
+
+
+@admin_bp.get("/visitors")
+@admin_required
+def admin_list_visitors():
+    limit = min(int(request.args.get("limit") or 200), 500)
+    rows = VisitorSession.query.order_by(VisitorSession.last_seen_at.desc()).limit(limit).all()
+    total_visitors = VisitorSession.query.count()
+    logged_in_visitors = VisitorSession.query.filter(VisitorSession.user_id.isnot(None)).count()
+    total_page_views = db.session.query(db.func.coalesce(db.func.sum(VisitorSession.page_views), 0)).scalar() or 0
+    return jsonify(
+        {
+            "visitors": [r.to_dict() for r in rows],
+            "summary": {
+                "total_visitors": total_visitors,
+                "logged_in_visitors": logged_in_visitors,
+                "guest_visitors": max(0, total_visitors - logged_in_visitors),
+                "total_page_views": int(total_page_views),
+            },
+        }
+    )
+
+
+@admin_bp.delete("/orders/<order_number>")
+@admin_required
+def admin_delete_order(order_number: str):
+    order = Order.query.filter_by(order_number=order_number).first()
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    try:
+        StockMovement.query.filter_by(order_id=order.id).update(
+            {"order_id": None}, synchronize_session=False
+        )
+        db.session.delete(order)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return jsonify({"error": "Could not delete order."}), 500
+    return jsonify({"deleted": True})
 
 
 # ---------- COUPONS ----------
@@ -1219,10 +1363,29 @@ def admin_add_instagram_post():
     return jsonify({"post": post.to_dict()}), 201
 
 
+@admin_bp.put("/instagram/<int:post_id>")
+@admin_required
+def admin_update_instagram_post(post_id: int):
+    post = db.session.get(InstagramPost, post_id)
+    if not post:
+        return jsonify({"error": "Instagram post not found."}), 404
+    data = request.get_json(silent=True) or {}
+    if "caption" in data:
+        post.caption = (data.get("caption") or "").strip() or None
+    if "thumbnail_url" in data:
+        post.thumbnail_url = (data.get("thumbnail_url") or "").strip() or None
+    if "display_order" in data:
+        post.display_order = int(data.get("display_order") or 0)
+    if "is_active" in data:
+        post.is_active = bool(data["is_active"])
+    db.session.commit()
+    return jsonify({"post": post.to_dict()})
+
+
 @admin_bp.delete("/instagram/<int:post_id>")
 @admin_required
 def admin_delete_instagram_post(post_id: int):
-    post = InstagramPost.query.get(post_id)
+    post = db.session.get(InstagramPost, post_id)
     if not post:
         return jsonify({"error": "Instagram post not found."}), 404
     db.session.delete(post)

@@ -9,13 +9,11 @@ import {
   Heart,
   MapPin,
   MessageCircle,
-  Ruler,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Star,
   Truck,
-  X,
 } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import { apiFetch, trackEvent } from "@/lib/api";
@@ -34,16 +32,6 @@ export default function ProductDetailPage() {
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [qty, setQty] = useState(1);
-  const [sizeChartOpen, setSizeChartOpen] = useState(false);
-
-  useEffect(() => {
-    if (!sizeChartOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [sizeChartOpen]);
 
   // PIN code serviceability
   const [pincode, setPincode] = useState("");
@@ -84,6 +72,34 @@ export default function ProductDetailPage() {
     );
   }, [product, selectedSize, selectedColor]);
 
+  const handleSelectColor = (colorName: string) => {
+    setSelectedColor(colorName);
+    if (!product) return;
+    const media = product.media || [];
+    const idx = media.findIndex(
+      (m) => m.color && m.color.trim().toLowerCase() === colorName.trim().toLowerCase()
+    );
+    if (idx >= 0) {
+      setActiveMediaIdx(idx);
+    }
+    // If current size doesn't have stock in this color, keep selection so user sees "Not available"
+  };
+
+  const getSizeStock = (sz: string): number => {
+    if (!product?.variants?.length) return 0;
+    const matching = product.variants.filter(
+      (v) => v.size === sz && (!selectedColor || v.color === selectedColor) && v.is_active !== false
+    );
+    if (matching.length === 0) return 0;
+    return matching.reduce((sum, v) => sum + (Number(v.stock_qty) || 0), 0);
+  };
+
+  const colorSpecificImage = selectedColor
+    ? (product?.media || []).find(
+        (m) => m.color && m.color.trim().toLowerCase() === selectedColor.trim().toLowerCase()
+      )?.url
+    : undefined;
+
   const displayPrice = activeVariant?.effective_price || product?.base_price || 0;
   const isAvailable = product?.is_preorder || (activeVariant ? activeVariant.stock_qty > 0 : product?.in_stock);
 
@@ -110,7 +126,7 @@ export default function ProductDetailPage() {
       slug: product.slug,
       name: product.name,
       sku: activeVariant?.sku || product.sku,
-      image: product.primary_image,
+      image: colorSpecificImage || product.primary_image,
       unit_price: displayPrice,
       size: activeVariant?.size || selectedSize,
       color: activeVariant?.color || selectedColor,
@@ -344,7 +360,7 @@ export default function ProductDetailPage() {
                 {product.colors.map((c) => (
                   <button
                     key={c.name}
-                    onClick={() => setSelectedColor(c.name)}
+                    onClick={() => handleSelectColor(c.name)}
                     className={`flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs transition-all ${
                       selectedColor === c.name
                         ? "border-[#45151d] bg-[#45151d]/5 font-medium"
@@ -368,29 +384,35 @@ export default function ProductDetailPage() {
               <p className="text-[10px] uppercase tracking-[1.8px] text-[#756e67]">
                 Size: <strong className="text-[#2c2724]">{selectedSize}</strong>
               </p>
-              {product.size_chart && (
-                <button
-                  onClick={() => setSizeChartOpen(true)}
-                  className="text-xs text-[#79152a] flex items-center gap-1 underline"
-                >
-                  <Ruler size={13} /> Size Chart
-                </button>
-              )}
             </div>
             <div className="flex flex-wrap gap-2">
-              {product.sizes.map((sz) => (
-                <button
-                  key={sz}
-                  onClick={() => setSelectedSize(sz)}
-                  className={`min-w-[54px] h-10 px-4 rounded-xl border text-xs transition-all ${
-                    selectedSize === sz
-                      ? "bg-[#45151d] text-white border-[#45151d]"
-                      : "bg-white border-[#ddd5ca] text-[#2c2724] hover:border-[#45151d]"
-                  }`}
-                >
-                  {sz}
-                </button>
-              ))}
+              {product.sizes.map((sz) => {
+                const szStock = getSizeStock(sz);
+                const outOfStock = !product.is_preorder && szStock <= 0;
+                return (
+                  <button
+                    key={sz}
+                    onClick={() => setSelectedSize(sz)}
+                    title={outOfStock ? `${sz} — Not available (Out of stock)` : `${sz} — ${szStock} in stock`}
+                    className={`min-w-[54px] h-10 px-4 rounded-xl border text-xs transition-all relative ${
+                      selectedSize === sz
+                        ? outOfStock
+                          ? "bg-[#f4f1eb] text-[#9a8f84] border-dashed border-[#b8ada0] line-through"
+                          : "bg-[#45151d] text-white border-[#45151d]"
+                        : outOfStock
+                        ? "bg-[#f8f6f2] border-dashed border-[#d8d0c5] text-[#9a8f84] line-through"
+                        : "bg-white border-[#ddd5ca] text-[#2c2724] hover:border-[#45151d]"
+                    }`}
+                  >
+                    {sz}
+                    {outOfStock && (
+                      <span className="block text-[8px] no-underline leading-none text-rose-700 font-medium mt-0.5">
+                        Out
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
             <p className="mt-2 text-xs">
               {isAvailable ? (
@@ -403,7 +425,9 @@ export default function ProductDetailPage() {
                     : "In Stock & Ready to Prepare"}
                 </span>
               ) : (
-                <span className="text-rose-700">Currently out of stock</span>
+                <span className="text-rose-700 font-medium">
+                  Not available — {selectedSize}{selectedColor ? ` (${selectedColor})` : ""} is currently out of stock
+                </span>
               )}
             </p>
           </div>
@@ -459,7 +483,7 @@ export default function ProductDetailPage() {
           <div className="rounded-2xl bg-[#f6f3ec] border border-[#e8e2d8] p-5 space-y-3">
             <div className="flex items-center gap-2 text-xs font-medium text-[#2c2724]">
               <Truck size={15} className="text-[#79152a]" />
-              Estimated Delivery: <strong>10–15 business days</strong> across India
+              Estimated Delivery: <strong>7–10 business days</strong> across India
             </div>
             <form onSubmit={handleCheckPin} className="flex gap-2">
               <div className="flex-1 flex items-center bg-white border border-[#ddd5ca] rounded-full px-4 h-10">
@@ -518,7 +542,7 @@ export default function ProductDetailPage() {
               </summary>
               <p className="mt-2.5 text-xs text-[#5e574f] leading-relaxed flex items-start gap-2">
                 <ShieldCheck size={14} className="text-[#79152a] shrink-0 mt-0.5" />
-                Delivered in 10–15 days. <strong>No returns or refunds.</strong> Exchange is accepted only for damaged products with a continuous opening/unboxing video shared on WhatsApp within 48 hours of delivery. See{" "}
+                Delivered in 7–10 days. <strong>No returns or refunds.</strong> Exchange is accepted only for damaged products with a continuous opening/unboxing video shared on WhatsApp within 48 hours of delivery. See{" "}
                 <Link href="/policies/return-exchange-refund-policy" className="underline text-[#79152a]">
                   full policy
                 </Link>.
@@ -627,42 +651,6 @@ export default function ProductDetailPage() {
             ))}
           </div>
         </section>
-      )}
-
-      {/* Size Chart Modal */}
-      {sizeChartOpen && product.size_chart && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
-          <div className="bg-[#fbfaf7] rounded-2xl max-w-lg w-full p-6 border border-[#e8e2d8] shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-serif-display text-2xl">Size Guide ({product.size_chart.unit})</h3>
-              <button onClick={() => setSizeChartOpen(false)}><X size={20} /></button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#ddd5ca] text-[10px] uppercase tracking-wider text-[#756e67]">
-                    <th className="py-2 pr-3">Size</th>
-                    <th className="py-2 pr-3">Bust / Saree</th>
-                    <th className="py-2 pr-3">Waist / Blouse</th>
-                    <th className="py-2 pr-3">Hip / Width</th>
-                    <th className="py-2">Length</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#eee8df]">
-                  {product.size_chart.rows.map((row) => (
-                    <tr key={row.size}>
-                      <td className="py-2.5 pr-3 font-semibold">{row.size}</td>
-                      <td className="py-2.5 pr-3">{row.bust}</td>
-                      <td className="py-2.5 pr-3">{row.waist}</td>
-                      <td className="py-2.5 pr-3">{row.hip}</td>
-                      <td className="py-2.5">{row.length}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );

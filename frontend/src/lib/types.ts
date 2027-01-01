@@ -15,6 +15,7 @@ export interface ProductMedia {
   url: string;
   type: "image" | "video";
   alt?: string;
+  color?: string | null;
 }
 
 export interface ProductVariant {
@@ -138,6 +139,7 @@ export interface Product {
   in_stock: boolean;
   sizes: string[];
   colors: Array<{ name: string; hex: string }>;
+  color_images?: Record<string, string>;
   avg_rating: number;
   review_count: number;
   description?: string;
@@ -156,7 +158,7 @@ export interface User {
   email: string;
   phone?: string | null;
   full_name: string;
-  role: "customer" | "admin";
+  role: "customer" | "staff" | "admin" | "super_admin";
   is_active: boolean;
   created_at?: string;
 }

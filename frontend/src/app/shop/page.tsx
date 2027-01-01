@@ -103,7 +103,7 @@ function ShopContent() {
             {activeCategoryName}
           </h1>
           <p className="text-xs text-[#756e67] mt-2">
-            {products.length} {products.length === 1 ? "piece" : "pieces"} available · Estimated delivery 10–15 days
+            {products.length} {products.length === 1 ? "piece" : "pieces"} available · Estimated delivery 7–10 days
           </p>
         </div>
 

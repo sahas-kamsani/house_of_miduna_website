@@ -107,7 +107,7 @@ export default function SupportPage() {
             <h3 className="text-[10px] uppercase tracking-[2px] text-[#756e67] mb-3">Quick Policy Links</h3>
             <div className="flex flex-col gap-2 text-xs text-[#45151d]">
               <Link href="/track-order" className="hover:text-[#79152a] underline">Track Your Order →</Link>
-              <Link href="/policies/shipping-policy" className="hover:text-[#79152a] underline">Shipping Policy (10–15 Days) →</Link>
+              <Link href="/policies/shipping-policy" className="hover:text-[#79152a] underline">Shipping Policy (7–10 Days) →</Link>
               <Link href="/policies/return-exchange-refund-policy" className="hover:text-[#79152a] underline">Return, Exchange &amp; Refund Policy →</Link>
               <Link href="/policies/cancellation-policy" className="hover:text-[#79152a] underline">Cancellation Policy →</Link>
             </div>

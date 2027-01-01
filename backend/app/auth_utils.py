@@ -78,7 +78,7 @@ def admin_required(fn):
         user = _extract_user_from_header()
         if not user:
             return jsonify({"error": "Authentication required"}), 401
-        if user.role != "admin":
+        if user.role not in ("admin", "super_admin"):
             return jsonify({"error": "Admin access required"}), 403
         g.current_user = user
         return fn(*args, **kwargs)

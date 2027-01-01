@@ -9,14 +9,16 @@ _CACHE = {"timestamp": 0.0, "items": [], "error": None}
 _CACHE_TTL_SECONDS = 900
 
 _URL_RE = re.compile(
-    r"https?://(?:www\.)?instagram\.com/(?:[A-Za-z0-9._]+/)?(reel|reels|p|tv)/([A-Za-z0-9_-]+)",
+    r"https?://(?:www\.|m\.)?(?:instagram\.com|instagr\.am)/(?:[A-Za-z0-9._]+/)?(?:share/)?(reel|reels|p|tv)/([A-Za-z0-9_-]+)",
     re.IGNORECASE,
 )
 
 
 def parse_instagram_url(url: str):
-    """Validates an Instagram Reel/Post/TV URL and returns normalized metadata."""
+    """Validates an Instagram Reel/Post/TV/Share URL and returns normalized metadata."""
     raw = (url or "").strip()
+    if raw and not raw.startswith(("http://", "https://")):
+        raw = "https://" + raw
     match = _URL_RE.search(raw)
     if not match:
         return None

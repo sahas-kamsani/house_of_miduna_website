@@ -27,7 +27,7 @@ def storefront_config():
             "instagram_handle": current_app.config["INSTAGRAM_HANDLE"],
             "instagram_url": current_app.config["INSTAGRAM_URL"],
             "youtube_url": current_app.config["YOUTUBE_URL"],
-            "delivery_window": "10–15 days",
+            "delivery_window": "7–10 days",
             "free_shipping_threshold": 3999,
             "payments_mode": payment_mode(),
             "razorpay_key_id": client_key_id or (None if is_production else "rzp_test_hom_demo"),

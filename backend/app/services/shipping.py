@@ -94,7 +94,7 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
                         "free_shipping_threshold": free_threshold,
                         "eta_min_days": 10,
                         "eta_max_days": 15,
-                        "estimated_delivery": "10–15 business days",
+                        "estimated_delivery": "7–10 business days",
                         "mode": "shiprocket_live",
                     }
         except Exception:
@@ -117,6 +117,6 @@ def check_pincode_serviceability(pincode: str, subtotal: float = 0, cod: bool = 
         "free_shipping_threshold": free_threshold,
         "eta_min_days": 10,
         "eta_max_days": 15,
-        "estimated_delivery": f"10–15 days ({zone_name.split('(')[0].strip()})",
+        "estimated_delivery": f"7–10 days ({zone_name.split('(')[0].strip()})",
         "mode": "simulated",
     }

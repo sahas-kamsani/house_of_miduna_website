@@ -6,40 +6,7 @@ import ProductCard from "@/components/ProductCard";
 import { apiFetch } from "@/lib/api";
 import type { Category, Product } from "@/lib/types";
 
-interface HeroSlide {
-  image: string;
-  alt: string;
-  eyebrow: string;
-  href: string;
-  label: string;
-}
-
-const DEFAULT_SLIDES: HeroSlide[] = [
-  {
-    image: "/images/saree-kanjeevaram.jpg",
-    alt: "Heritage Wine Kanjeevaram Saree",
-    eyebrow: "✧   The festive edit",
-    href: "/product/heritage-wine-kanjeevaram-saree",
-    label: "Shop this look",
-  },
-  {
-    image: "/images/hom-red-lotus-front.jpg",
-    alt: "Vermilion Red Lotus Paithani Frock",
-    eyebrow: "✧   Paithani lotus collection",
-    href: "/product/vermilion-red-lotus-paithani-frock",
-    label: "Shop this look",
-  },
-  {
-    image: "/images/hom-lime-gather-front.jpg",
-    alt: "Lime Yellow Embroidered Gather Dress",
-    eyebrow: "✧   Hand-embroidered cotton-linen",
-    href: "/product/lime-yellow-embroidered-gather-dress",
-    label: "Shop this look",
-  },
-];
-
 export default function HomePage() {
-  const [slideIdx, setSlideIdx] = useState(0);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeFilter, setActiveFilter] = useState<string>("all");
@@ -61,17 +28,9 @@ export default function HomePage() {
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setSlideIdx((i) => (i + 1) % DEFAULT_SLIDES.length);
-    }, 6500);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const slides = DEFAULT_SLIDES;
-  const activeSlide = slides[slideIdx];
-  const prevSlide = () => setSlideIdx((i) => (i - 1 + slides.length) % slides.length);
-  const nextSlide = () => setSlideIdx((i) => (i + 1) % slides.length);
+  const heroImage = siteContent?.hero_image || "/images/saree-kanjeevaram.jpg";
+  const heroEyebrow = siteContent?.hero_eyebrow || "✧   The festive edit";
+  const heroHref = siteContent?.hero_cta_link || "/shop";
 
   const filteredProducts = products.filter((p) => {
     if (activeFilter === "all") return true;
@@ -93,15 +52,15 @@ export default function HomePage() {
 
   return (
     <div className="bg-[#fffaf1] text-[#501422]">
-      {/* ==================== 1. EDITORIAL HERO CAROUSEL (98c1b89) ==================== */}
+      {/* ==================== 1. SINGLE EDITORIAL HERO BANNER ==================== */}
       <section className="relative isolate overflow-hidden bg-[#370b15] text-[#fff8e9] h-[590px] md:h-[clamp(540px,48vw,780px)] flex items-end md:items-center px-[6%] md:px-[9%] pb-20 md:pb-0">
         {/* Background Portrait */}
         <img
           id="portrait"
-          key={activeSlide.image}
-          src={activeSlide.image}
-          alt={activeSlide.alt}
-          className="absolute right-0 top-0 h-full w-full md:w-[60%] object-cover object-[50%_18%] -z-20 transition-opacity duration-700"
+          key={heroImage}
+          src={heroImage}
+          alt={siteContent?.hero_line1 ? `${siteContent.hero_line1} ${siteContent.hero_highlight || ""}`.trim() : "House of Midhuna"}
+          className="absolute right-0 top-0 h-full w-full md:w-[60%] object-cover object-[50%_18%] -z-20 transition-opacity duration-500"
         />
         {/* Wine gradient overlay */}
         <div
@@ -112,7 +71,7 @@ export default function HomePage() {
         {/* Hero Copy */}
         <div className="max-w-xl">
           <small className="block font-sans text-[11px] sm:text-[12px] uppercase tracking-[2.6px] text-[#efd296] font-medium">
-            {siteContent?.hero_eyebrow || activeSlide.eyebrow}
+            {heroEyebrow}
           </small>
           <h1 className="font-serif-display font-medium text-[clamp(54px,13vw,112px)] md:text-[clamp(64px,6.8vw,118px)] leading-[0.95] my-4 md:my-7 text-[#fff8e9]">
             {siteContent?.hero_line1 || "Dress Your"}
@@ -129,35 +88,12 @@ export default function HomePage() {
           </a>
         </div>
 
-        {/* Slide Controls */}
-        <div className="absolute bottom-5 md:bottom-[5%] left-[6%] md:left-[9%] flex items-center gap-3 text-[13px] tracking-[2px]">
-          <button
-            type="button"
-            onClick={prevSlide}
-            aria-label="Previous look"
-            className="text-[22px] px-1 hover:opacity-70"
-          >
-            ←
-          </button>
-          <span>
-            {String(slideIdx + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
-          </span>
-          <button
-            type="button"
-            onClick={nextSlide}
-            aria-label="Next look"
-            className="text-[22px] px-1 hover:opacity-70"
-          >
-            →
-          </button>
-        </div>
-
-        {/* Shop this look */}
+        {/* Shop CTA Link */}
         <Link
-          href={activeSlide.href}
+          href={heroHref}
           className="absolute bottom-7 md:bottom-[5%] right-[6%] text-[10px] sm:text-[12px] uppercase tracking-[2.4px] border-b border-[#fff8e9] pb-1 hover:opacity-75 transition-opacity"
         >
-          {activeSlide.label} &nbsp; ↗
+          Shop this look &nbsp; ↗
         </Link>
       </section>
 

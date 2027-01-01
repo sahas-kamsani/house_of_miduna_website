@@ -219,9 +219,9 @@ def create_order():
 
     order_number = generate_order_number()
     eta_text = (
-        f"Pre-order dispatch ~{max(preorder_dates)} (+10–15 days delivery)"
+        f"Pre-order dispatch ~{max(preorder_dates)} (+7–10 days delivery)"
         if (has_preorder and preorder_dates)
-        else "10–15 business days"
+        else "7–10 business days"
     )
 
     order = Order(

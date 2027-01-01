@@ -134,7 +134,7 @@ export default function CartPage() {
           </div>
 
           <p className="text-[11px] text-[#756e67]">
-            Estimated delivery: <strong>10–15 business days</strong> across India.
+            Estimated delivery: <strong>7–10 business days</strong> across India.
           </p>
 
           <Link href="/checkout" className="w-full h-12 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-[1.6px] flex items-center justify-center gap-2 hover:bg-[#79152a]">

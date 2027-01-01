@@ -182,3 +182,97 @@ def test_delete_product_with_references_preserves_history(app, client, admin_hea
         assert oi is not None
         assert oi.product_id is None
         assert oi.variant_id is None
+
+
+def test_instagram_share_urls_and_crud(client, admin_headers):
+    res = client.post(
+        "/api/admin/instagram",
+        headers=admin_headers,
+        json={"url": "https://www.instagram.com/share/reel/AbCdEf123/?igsh=xyz", "caption": "Festive Drop"},
+    )
+    assert res.status_code == 201
+    post = res.get_json()["post"]
+    assert post["shortcode"] == "AbCdEf123"
+    assert post["media_type"] == "reel"
+
+    upd = client.put(
+        f"/api/admin/instagram/{post['id']}",
+        headers=admin_headers,
+        json={"caption": "Updated Drop"},
+    )
+    assert upd.status_code == 200
+    assert upd.get_json()["post"]["caption"] == "Updated Drop"
+
+    d = client.delete(f"/api/admin/instagram/{post['id']}", headers=admin_headers)
+    assert d.status_code == 200
+
+
+def test_admin_user_rbac_crud_and_visitor_tracking(client, admin_headers):
+    # Create staff user
+    create_res = client.post(
+        "/api/admin/users",
+        headers=admin_headers,
+        json={
+            "full_name": "Store Manager",
+            "email": "manager@houseofmidhuna.com",
+            "password": "Password123!",
+            "role": "staff",
+        },
+    )
+    assert create_res.status_code == 201
+    uid = create_res.get_json()["user"]["id"]
+
+    # Update role to admin
+    upd_res = client.put(
+        f"/api/admin/users/{uid}",
+        headers=admin_headers,
+        json={"role": "admin", "phone": "9999999999"},
+    )
+    assert upd_res.status_code == 200
+    assert upd_res.get_json()["user"]["role"] == "admin"
+
+    # Visitor tracking
+    ev = client.post(
+        "/api/analytics/event",
+        json={"event_type": "page_view", "session_id": "vis-test-123", "path": "/shop", "source": "Instagram"},
+        headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1"},
+    )
+    assert ev.status_code == 201
+
+    vis = client.get("/api/admin/visitors", headers=admin_headers)
+    assert vis.status_code == 200
+    data = vis.get_json()
+    assert any(v["session_id"] == "vis-test-123" for v in data["visitors"])
+    assert data["summary"]["total_visitors"] >= 1
+
+    # Delete created user
+    del_res = client.delete(f"/api/admin/users/{uid}", headers=admin_headers)
+    assert del_res.status_code == 200
+
+
+def test_banner_content_persistence_and_color_images(client, admin_headers):
+    res = client.put(
+        "/api/admin/content",
+        headers=admin_headers,
+        json={"hero_image": "/images/hom-forest-lotus-front.jpg"},
+    )
+    assert res.status_code == 200
+    pub = client.get("/api/content")
+    assert pub.get_json()["content"]["hero_image"] == "/images/hom-forest-lotus-front.jpg"
+
+    prods = client.get("/api/products").get_json()["products"]
+    p = prods[0]
+    upd = client.put(
+        f"/api/admin/products/{p['id']}",
+        headers=admin_headers,
+        json={
+            "media": [
+                {"url": "/images/hom-red-lotus-front.jpg", "type": "image", "color": "Wine"},
+                {"url": "/images/hom-forest-lotus-front.jpg", "type": "image", "color": "Forest Green"},
+            ]
+        },
+    )
+    assert upd.status_code == 200
+    color_images = upd.get_json()["product"]["color_images"]
+    assert color_images["Wine"] == "/images/hom-red-lotus-front.jpg"
+    assert color_images["Forest Green"] == "/images/hom-forest-lotus-front.jpg"

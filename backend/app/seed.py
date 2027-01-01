@@ -524,7 +524,7 @@ def seed_database():
             courier_name=so["courier"],
             awb_number=so["awb"],
             tracking_url=f"https://shiprocket.co/tracking/{so['awb']}" if so["awb"] else None,
-            estimated_delivery_text="10–15 business days",
+            estimated_delivery_text="7–10 business days",
             status_history_json=[
                 {"status": "confirmed", "note": f"Order created via {so['source']}", "timestamp": created_at.isoformat()},
                 {"status": so["status"], "note": "Latest status update.", "timestamp": (created_at + timedelta(hours=6)).isoformat()},
@@ -590,7 +590,7 @@ def seed_database():
     # 9. FAQs
     db.session.add_all(
         [
-            Faq(question="What is your delivery timeline across India?", answer="Standard orders are carefully quality-checked, packed, and delivered within 10–15 business days across serviceable Indian PIN codes. Pre-order pieces ship on the estimated dispatch date shown on the product page.", category="Orders & Shipping", display_order=1),
+            Faq(question="What is your delivery timeline across India?", answer="Standard orders are carefully quality-checked, packed, and delivered within 7–10 business days across serviceable Indian PIN codes. Pre-order pieces ship on the estimated dispatch date shown on the product page.", category="Orders & Shipping", display_order=1),
             Faq(question="How do pre-orders work?", answer="You can reserve limited-run pre-order pieces by paying the full amount online. We share status updates via email and WhatsApp until dispatch.", category="Pre-Orders", display_order=2),
             Faq(question="Can I place my order directly on WhatsApp?", answer="Yes! Every product page features a WhatsApp ordering button pre-filled with the product name, SKU, size, colour, and price. Orders placed via WhatsApp are tracked inside our unified order system just like website orders.", category="WhatsApp Orders", display_order=3),
             Faq(question="Do you offer Cash on Delivery (COD)?", answer="No — we accept secure online prepaid payments only (UPI, debit/credit cards, and net banking).", category="Payments", display_order=4),
@@ -614,7 +614,7 @@ def seed_database():
         (
             "shipping-policy",
             "Shipping Policy",
-            "## Shipping & Delivery Policy\n\n- **Standard Delivery Timeline:** **10–15 business days** across India.\n- **Free Shipping:** Complimentary shipping on orders of **₹3,999 and above**. Standard zone-based shipping (₹79–₹149) applies below ₹3,999.\n- **PIN-Code Serviceability:** Verify serviceability and COD availability directly on any product page or checkout screen.\n- **Tracking:** Once dispatched via our courier partners (Delhivery, Blue Dart, Xpressbees), your AWB tracking link is emailed and updated in **Track Order** and **My Account**.\n- **Pre-Orders:** Estimated dispatch dates are displayed per product; delivery takes 10–15 days post dispatch.",
+            "## Shipping & Delivery Policy\n\n- **Standard Delivery Timeline:** **7–10 business days** across India.\n- **Free Shipping:** Complimentary shipping on orders of **₹3,999 and above**. Standard zone-based shipping (₹79–₹149) applies below ₹3,999.\n- **PIN-Code Serviceability:** Verify serviceability and COD availability directly on any product page or checkout screen.\n- **Tracking:** Once dispatched via our courier partners (Delhivery, Blue Dart, Xpressbees), your AWB tracking link is emailed and updated in **Track Order** and **My Account**.\n- **Pre-Orders:** Estimated dispatch dates are displayed per product; delivery takes 7–10 days post dispatch.",
         ),
         (
             "return-exchange-refund-policy",

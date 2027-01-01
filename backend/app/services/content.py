@@ -1,8 +1,9 @@
+from sqlalchemy.orm.attributes import flag_modified
 from app.extensions import db
 from app.models import SiteSetting
 
 DEFAULT_SITE_CONTENT = {
-    "announcement_text": "Delivery across India · 10–15 days · Sarees · Dresses · Frocks · Pre-Orders",
+    "announcement_text": "Delivery across India · 7–10 days · Sarees · Dresses · Frocks · Pre-Orders",
     "marquee_items": [
         "New Arrivals",
         "Sarees",
@@ -25,7 +26,7 @@ DEFAULT_SITE_CONTENT = {
     "hero_cta1": "Explore Collections",
     "hero_cta2": "Chat on WhatsApp",
     "logo_url": "/images/logo.png",
-    "hero_image": "/images/logo.png",
+    "hero_image": "/images/saree-kanjeevaram.jpg",
     "cat1_image": "/images/hom-red-lotus-front.jpg",
     "cat2_image": "/images/hom-lime-gather-front.jpg",
     "cat3_image": "/images/hom-forest-lotus-front.jpg",
@@ -38,7 +39,7 @@ DEFAULT_SITE_CONTENT = {
     "yt_thumb_image": "https://i.ytimg.com/vi/Jkh462sY4P0/hqdefault.jpg",
     "hero_stat1_value": "4",
     "hero_stat1_label": "Style worlds",
-    "hero_stat2_value": "10–15d",
+    "hero_stat2_value": "7–10d",
     "hero_stat2_label": "India delivery",
     "hero_stat3_value": "1:1",
     "hero_stat3_label": "Personal styling",
@@ -60,7 +61,7 @@ DEFAULT_SITE_CONTENT = {
     "contact_lead": "Orders, styling queries, and collaborations — we'd love to hear from you.",
     "whatsapp_number": "919398062893",
     "support_email": "houseofmidhuna@gmail.com",
-    "delivery_text": "India (10–15 days)",
+    "delivery_text": "India (7–10 days)",
     "free_shipping_threshold": 3999,
     "cod_fee": 49,
     "low_stock_threshold": 3,
@@ -97,9 +98,10 @@ def save_site_content(updates: dict) -> dict:
             current[key] = val
     row = SiteSetting.query.filter_by(key="site_content").first()
     if row:
-        row.value_json = current
+        row.value_json = dict(current)
+        flag_modified(row, "value_json")
     else:
-        row = SiteSetting(key="site_content", value_json=current)
+        row = SiteSetting(key="site_content", value_json=dict(current))
         db.session.add(row)
     db.session.commit()
     return current
@@ -109,6 +111,7 @@ def reset_site_content() -> dict:
     row = SiteSetting.query.filter_by(key="site_content").first()
     if row:
         row.value_json = dict(DEFAULT_SITE_CONTENT)
+        flag_modified(row, "value_json")
     else:
         db.session.add(SiteSetting(key="site_content", value_json=dict(DEFAULT_SITE_CONTENT)))
     db.session.commit()

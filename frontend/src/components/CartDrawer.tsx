@@ -54,7 +54,7 @@ export default function CartDrawer() {
         {/* Free shipping indicator */}
         <div className="px-6 py-2.5 bg-[#f6f3ec] text-[11px] text-[#45151d] border-b border-[#e8e2d8]">
           {cartSubtotal >= 3999 ? (
-            <span>✨ Complimentary shipping unlocked! Est. delivery 10–15 days.</span>
+            <span>✨ Complimentary shipping unlocked! Est. delivery 7–10 days.</span>
           ) : (
             <span>
               Add <strong>{formatINR(3999 - cartSubtotal)}</strong> more for complimentary shipping across India.
@@ -157,7 +157,7 @@ export default function CartDrawer() {
               <strong className="text-[#2c2724]">{formatINR(cartSubtotal)}</strong>
             </div>
             <p className="text-[11px] text-[#756e67]">
-              Shipping &amp; coupons calculated at checkout. Est. delivery 10–15 days.
+              Shipping &amp; coupons calculated at checkout. Est. delivery 7–10 days.
             </p>
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <Link

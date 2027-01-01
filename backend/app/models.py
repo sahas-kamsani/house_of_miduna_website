@@ -123,8 +123,8 @@ class Product(db.Model):
     size_chart_json = db.Column(db.JSON, nullable=True)
     base_price = db.Column(db.Float, nullable=False)
     compare_at_price = db.Column(db.Float, nullable=True)
-    delivery_days_min = db.Column(db.Integer, default=10)
-    delivery_days_max = db.Column(db.Integer, default=15)
+    delivery_days_min = db.Column(db.Integer, default=7)
+    delivery_days_max = db.Column(db.Integer, default=10)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     is_new_arrival = db.Column(db.Boolean, default=False)
     is_bestseller = db.Column(db.Boolean, default=False)
@@ -161,6 +161,12 @@ class Product(db.Model):
         )
 
         media = self.media_json or []
+        color_images = {}
+        for m in media:
+            c = (m.get("color") or "").strip()
+            u = (m.get("url") or "").strip()
+            if c and u and c not in color_images:
+                color_images[c] = u
         primary_image = next(
             (m.get("url") for m in media if m.get("type", "image") == "image"),
             "/images/logo.png",
@@ -195,6 +201,7 @@ class Product(db.Model):
             "in_stock": total_stock > 0 or self.is_preorder,
             "sizes": sizes,
             "colors": colors,
+            "color_images": color_images,
             "avg_rating": avg_rating,
             "review_count": len(approved_reviews),
             "created_at": self.created_at.isoformat() if self.created_at else None,
@@ -358,7 +365,7 @@ class Order(db.Model):
     courier_name = db.Column(db.String(120), nullable=True)
     awb_number = db.Column(db.String(120), nullable=True)
     tracking_url = db.Column(db.String(500), nullable=True)
-    estimated_delivery_text = db.Column(db.String(120), default="10–15 business days")
+    estimated_delivery_text = db.Column(db.String(120), default="7–10 business days")
 
     notes = db.Column(db.Text, nullable=True)
     status_history_json = db.Column(db.JSON, default=list)
@@ -686,6 +693,52 @@ class LoginAttempt(db.Model):
     fail_count = db.Column(db.Integer, nullable=False, default=0)
     locked_until = db.Column(db.DateTime(timezone=True), nullable=True)
     updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class VisitorSession(db.Model):
+    """Stores rich analytics metadata for every website visitor (anonymous & logged-in)."""
+    __tablename__ = "visitor_sessions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, index=True)
+    ip_address = db.Column(db.String(64), nullable=True)
+    user_agent = db.Column(db.String(500), nullable=True)
+    device_type = db.Column(db.String(32), nullable=True)  # desktop | mobile | tablet
+    browser = db.Column(db.String(64), nullable=True)
+    os_name = db.Column(db.String(64), nullable=True)
+    referrer = db.Column(db.String(500), nullable=True)
+    source = db.Column(db.String(80), default="Direct")
+    utm_source = db.Column(db.String(80), nullable=True)
+    landing_path = db.Column(db.String(255), nullable=True)
+    last_path = db.Column(db.String(255), nullable=True)
+    page_views = db.Column(db.Integer, default=1, nullable=False)
+    first_seen_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    last_seen_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False, index=True)
+
+    user = db.relationship("User", lazy=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "session_id": self.session_id,
+            "user_id": self.user_id,
+            "user_name": self.user.full_name if self.user else None,
+            "user_email": self.user.email if self.user else None,
+            "user_role": self.user.role if self.user else None,
+            "ip_address": self.ip_address,
+            "device_type": self.device_type or "desktop",
+            "browser": self.browser or "Unknown",
+            "os_name": self.os_name or "Unknown",
+            "referrer": self.referrer,
+            "source": self.source or "Direct",
+            "utm_source": self.utm_source,
+            "landing_path": self.landing_path or "/",
+            "last_path": self.last_path or "/",
+            "page_views": self.page_views,
+            "first_seen_at": self.first_seen_at.isoformat() if self.first_seen_at else None,
+            "last_seen_at": self.last_seen_at.isoformat() if self.last_seen_at else None,
+        }
 
 
 class StockMovement(db.Model):

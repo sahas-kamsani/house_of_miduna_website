@@ -88,6 +88,12 @@ export default function AdminDashboardPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [customerSubTab, setCustomerSubTab] = useState<"users" | "visitors">("users");
+  const [visitors, setVisitors] = useState<any[]>([]);
+  const [visitorSummary, setVisitorSummary] = useState<any>(null);
+  const [editingUser, setEditingUser] = useState<any | null>(null);
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [userForm, setUserForm] = useState({ full_name: "", email: "", phone: "", password: "", role: "customer", is_active: true });
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [enquiries, setEnquiries] = useState<any[]>([]);
@@ -144,15 +150,15 @@ export default function AdminDashboardPage() {
   const [editingPolicy, setEditingPolicy] = useState<PolicyPage | null>(null);
 
   const loadAll = useCallback(async () => {
-    if (!user || user.role !== "admin") return;
+    if (!user || (user.role !== "admin" && user.role !== "super_admin")) return;
     setLoading(true);
     try {
-      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig, cmsData, assetsRes, secRes, invRes, mvRes] = await Promise.all([
+      const [ov, ord, prod, cat, cust, cpn, rev, enq, pol, ig, cmsData, assetsRes, secRes, invRes, mvRes, visRes] = await Promise.all([
         apiFetch("/admin/overview"),
         apiFetch<{ orders: Order[] }>("/admin/orders"),
         apiFetch<{ products: Product[] }>("/admin/products"),
         apiFetch<{ categories: Category[] }>("/admin/categories"),
-        apiFetch<{ customers: any[] }>("/admin/customers"),
+        apiFetch<{ customers: any[] }>("/admin/users"),
         apiFetch<{ coupons: Coupon[] }>("/admin/coupons"),
         apiFetch<{ reviews: Review[] }>("/admin/reviews"),
         apiFetch<{ enquiries: any[]; newsletter_count: number }>("/admin/enquiries"),
@@ -163,12 +169,15 @@ export default function AdminDashboardPage() {
         apiFetch("/admin/security/status"),
         apiFetch<{ items: InventoryItem[]; summary: InventorySummary }>("/admin/inventory"),
         apiFetch<{ movements: StockMovement[] }>("/admin/inventory/movements?limit=40"),
+        apiFetch<{ visitors: any[]; summary: any }>("/admin/visitors"),
       ]);
       setOverview(ov);
       setOrders(ord.orders || []);
       setProducts(prod.products || []);
       setCategories(cat.categories || []);
       setCustomers(cust.customers || []);
+      setVisitors(visRes.visitors || []);
+      setVisitorSummary(visRes.summary || null);
       setCoupons(cpn.coupons || []);
       setReviews(rev.reviews || []);
       setEnquiries(enq.enquiries || []);
@@ -956,7 +965,9 @@ export default function AdminDashboardPage() {
         <div className="space-y-4">
           <div className="flex justify-end">
             <button
-              onClick={() =>
+              onClick={() => {
+                setVariantColor("Wine");
+                setVariantHex("#79152a");
                 setEditingProduct({
                   name: "",
                   sku: "",
@@ -967,6 +978,8 @@ export default function AdminDashboardPage() {
                   care_instructions: "Dry clean only.",
                   base_price: 4500,
                   compare_at_price: "",
+                  delivery_days_min: 7,
+                  delivery_days_max: 10,
                   is_active: true,
                   is_new_arrival: true,
                   is_bestseller: false,
@@ -983,8 +996,8 @@ export default function AdminDashboardPage() {
                     { size: "M", color: "Wine", color_hex: "#79152a", stock_qty: 10 },
                     { size: "L", color: "Wine", color_hex: "#79152a", stock_qty: 6 },
                   ],
-                })
-              }
+                });
+              }}
               className="h-10 px-5 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5"
             >
               <Plus size={14} /> Add New Product
@@ -1007,7 +1020,24 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                   <div className="flex gap-2 mt-3">
-                    <button onClick={() => setEditingProduct(p)} className="px-3 py-1 rounded-full border border-[#45151d] text-[10px] uppercase tracking-wider">Edit</button>
+                    <button
+                      onClick={() => {
+                        const cloned = {
+                          ...p,
+                          media: (p.media || []).map((m: any) => ({ ...m })),
+                          variants: (p.variants || []).map((v: any) => ({ ...v })),
+                          custom_badges: [...(p.custom_badges || [])],
+                        };
+                        const firstColor = cloned.variants[0]?.color || p.colors?.[0]?.name || "Default";
+                        const firstHex = cloned.variants[0]?.color_hex || p.colors?.[0]?.hex || "#79152a";
+                        setVariantColor(firstColor);
+                        setVariantHex(firstHex);
+                        setEditingProduct(cloned);
+                      }}
+                      className="px-3 py-1 rounded-full border border-[#45151d] text-[10px] uppercase tracking-wider"
+                    >
+                      Edit
+                    </button>
                     <button onClick={() => deleteProduct(p.id)} className="px-3 py-1 rounded-full border border-rose-300 text-rose-700 text-[10px] uppercase tracking-wider">Delete</button>
                   </div>
                 </div>
@@ -1085,33 +1115,281 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ==================== TAB 5: CUSTOMERS ==================== */}
+      {/* ==================== TAB 5: USERS, ROLES & VISITORS ==================== */}
       {tab === "customers" && (
-        <div className="bg-white border border-[#e8e2d8] rounded-2xl overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#f6f3ec] text-[10px] uppercase tracking-wider text-[#756e67]">
-              <tr>
-                <th className="p-3.5">Customer</th>
-                <th className="p-3.5">Email</th>
-                <th className="p-3.5">Phone</th>
-                <th className="p-3.5">Orders</th>
-                <th className="p-3.5">Total Spend</th>
-                <th className="p-3.5">Joined</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#f0ece5]">
-              {customers.map((c) => (
-                <tr key={c.id}>
-                  <td className="p-3.5 font-medium">{c.full_name}</td>
-                  <td className="p-3.5">{c.email}</td>
-                  <td className="p-3.5">{c.phone || "—"}</td>
-                  <td className="p-3.5">{c.order_count}</td>
-                  <td className="p-3.5 font-semibold text-[#45151d]">{formatINR(c.total_spend)}</td>
-                  <td className="p-3.5 text-[#756e67]">{formatDate(c.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCustomerSubTab("users")}
+                className={`h-9 px-4 rounded-full text-[11px] uppercase tracking-wider border ${
+                  customerSubTab === "users" ? "bg-[#45151d] text-white border-[#45151d]" : "bg-white border-[#ddd5ca]"
+                }`}
+              >
+                Users &amp; Roles ({customers.length})
+              </button>
+              <button
+                onClick={() => setCustomerSubTab("visitors")}
+                className={`h-9 px-4 rounded-full text-[11px] uppercase tracking-wider border ${
+                  customerSubTab === "visitors" ? "bg-[#45151d] text-white border-[#45151d]" : "bg-white border-[#ddd5ca]"
+                }`}
+              >
+                Website Visitors ({visitorSummary?.total_visitors ?? visitors.length})
+              </button>
+            </div>
+            {customerSubTab === "users" && (
+              <button
+                onClick={() => {
+                  setEditingUser(null);
+                  setUserForm({ full_name: "", email: "", phone: "", password: "", role: "customer", is_active: true });
+                  setUserModalOpen(true);
+                }}
+                className="h-9 px-5 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5"
+              >
+                <Plus size={14} /> Create User
+              </button>
+            )}
+          </div>
+
+          {customerSubTab === "users" ? (
+            <div className="bg-white border border-[#e8e2d8] rounded-2xl overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[#f6f3ec] text-[10px] uppercase tracking-wider text-[#756e67]">
+                  <tr>
+                    <th className="p-3.5">User</th>
+                    <th className="p-3.5">Email</th>
+                    <th className="p-3.5">Phone</th>
+                    <th className="p-3.5">Role</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5">Orders</th>
+                    <th className="p-3.5">Total Spend</th>
+                    <th className="p-3.5">Joined</th>
+                    <th className="p-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f0ece5]">
+                  {customers.map((c) => (
+                    <tr key={c.id}>
+                      <td className="p-3.5 font-medium">{c.full_name}</td>
+                      <td className="p-3.5">{c.email}</td>
+                      <td className="p-3.5">{c.phone || "—"}</td>
+                      <td className="p-3.5">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-semibold ${
+                          c.role === "admin" || c.role === "super_admin"
+                            ? "bg-[#45151d] text-white"
+                            : c.role === "staff"
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-[#f6f3ec] text-[#514943]"
+                        }`}>
+                          {c.role}
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <span className={`text-[10px] font-medium ${c.is_active ? "text-emerald-700" : "text-rose-700"}`}>
+                          {c.is_active ? "Active" : "Disabled"}
+                        </span>
+                      </td>
+                      <td className="p-3.5">{c.order_count ?? 0}</td>
+                      <td className="p-3.5 font-semibold text-[#45151d]">{formatINR(c.total_spend ?? 0)}</td>
+                      <td className="p-3.5 text-[#756e67]">{formatDate(c.created_at)}</td>
+                      <td className="p-3.5 text-right space-x-2 whitespace-nowrap">
+                        <button
+                          onClick={() => {
+                            setEditingUser(c);
+                            setUserForm({
+                              full_name: c.full_name || "",
+                              email: c.email || "",
+                              phone: c.phone || "",
+                              password: "",
+                              role: c.role || "customer",
+                              is_active: c.is_active !== false,
+                            });
+                            setUserModalOpen(true);
+                          }}
+                          className="px-2.5 py-1 rounded-full border border-[#45151d] text-[10px] uppercase"
+                        >
+                          Edit
+                        </button>
+                        {c.id !== user?.id && (
+                          <button
+                            onClick={async () => {
+                              if (!confirm(`Delete user ${c.email}?`)) return;
+                              try {
+                                await apiFetch(`/admin/users/${c.id}`, { method: "DELETE" });
+                                toast("User deleted.");
+                                loadAll();
+                              } catch (err: any) {
+                                toast(err.message || "Could not delete user.", "error");
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-full border border-rose-300 text-rose-700 text-[10px] uppercase"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {visitorSummary && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                  <div className="bg-white border border-[#e8e2d8] rounded-xl p-4">
+                    <p className="text-[10px] uppercase tracking-wider text-[#756e67]">Total Visitors</p>
+                    <p className="font-serif-display text-3xl text-[#45151d] mt-1">{visitorSummary.total_visitors}</p>
+                  </div>
+                  <div className="bg-white border border-[#e8e2d8] rounded-xl p-4">
+                    <p className="text-[10px] uppercase tracking-wider text-[#756e67]">Logged-In Visitors</p>
+                    <p className="font-serif-display text-3xl text-emerald-800 mt-1">{visitorSummary.logged_in_visitors}</p>
+                  </div>
+                  <div className="bg-white border border-[#e8e2d8] rounded-xl p-4">
+                    <p className="text-[10px] uppercase tracking-wider text-[#756e67]">Guest Visitors</p>
+                    <p className="font-serif-display text-3xl text-[#756e67] mt-1">{visitorSummary.guest_visitors}</p>
+                  </div>
+                  <div className="bg-white border border-[#e8e2d8] rounded-xl p-4">
+                    <p className="text-[10px] uppercase tracking-wider text-[#756e67]">Total Page Views</p>
+                    <p className="font-serif-display text-3xl text-[#79152a] mt-1">{visitorSummary.total_page_views}</p>
+                  </div>
+                </div>
+              )}
+              <div className="bg-white border border-[#e8e2d8] rounded-2xl overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#f6f3ec] text-[10px] uppercase tracking-wider text-[#756e67]">
+                    <tr>
+                      <th className="p-3.5">Visitor / User</th>
+                      <th className="p-3.5">Device</th>
+                      <th className="p-3.5">Source</th>
+                      <th className="p-3.5">Landing → Last Page</th>
+                      <th className="p-3.5">Views</th>
+                      <th className="p-3.5">IP Address</th>
+                      <th className="p-3.5">Last Seen</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f0ece5]">
+                    {visitors.length === 0 ? (
+                      <tr><td colSpan={7} className="p-8 text-center text-[#756e67]">No visitor sessions recorded yet.</td></tr>
+                    ) : visitors.map((v) => (
+                      <tr key={v.id}>
+                        <td className="p-3.5">
+                          {v.user_email ? (
+                            <div>
+                              <strong className="text-[#45151d]">{v.user_name}</strong>
+                              <p className="text-[10px] text-[#756e67]">{v.user_email} · {v.user_role}</p>
+                            </div>
+                          ) : (
+                            <div>
+                              <span className="text-[#756e67]">Guest Visitor</span>
+                              <p className="text-[10px] text-[#9a8f84] font-mono">{String(v.session_id).slice(0, 14)}</p>
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3.5 capitalize">{v.device_type} · {v.browser} ({v.os_name})</td>
+                        <td className="p-3.5">{v.source}</td>
+                        <td className="p-3.5 font-mono text-[10px]">{v.landing_path} → {v.last_path}</td>
+                        <td className="p-3.5 font-semibold">{v.page_views}</td>
+                        <td className="p-3.5 font-mono text-[10px] text-[#756e67]">{v.ip_address || "—"}</td>
+                        <td className="p-3.5 text-[#756e67]">{formatDate(v.last_seen_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Create / Edit User Modal */}
+          {userModalOpen && (
+            <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    if (editingUser) {
+                      await apiFetch(`/admin/users/${editingUser.id}`, {
+                        method: "PUT",
+                        body: JSON.stringify(userForm),
+                      });
+                      toast("User updated!");
+                    } else {
+                      await apiFetch("/admin/users", {
+                        method: "POST",
+                        body: JSON.stringify(userForm),
+                      });
+                      toast("User created!");
+                    }
+                    setUserModalOpen(false);
+                    loadAll();
+                  } catch (err: any) {
+                    toast(err.message || "Could not save user.", "error");
+                  }
+                }}
+                className="bg-[#fbfaf7] rounded-2xl max-w-md w-full p-6 border border-[#e8e2d8] shadow-2xl space-y-4"
+              >
+                <h3 className="font-serif-display text-2xl">{editingUser ? "Edit User & Role" : "Create New User"}</h3>
+                <div className="space-y-3 text-xs">
+                  <input
+                    required
+                    placeholder="Full Name"
+                    value={userForm.full_name}
+                    onChange={(e) => setUserForm({ ...userForm, full_name: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca]"
+                  />
+                  <input
+                    required
+                    type="email"
+                    disabled={!!editingUser}
+                    placeholder="Email Address"
+                    value={userForm.email}
+                    onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca] disabled:opacity-60"
+                  />
+                  <input
+                    placeholder="Phone Number (optional)"
+                    value={userForm.phone}
+                    onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca]"
+                  />
+                  <input
+                    type="password"
+                    required={!editingUser}
+                    minLength={6}
+                    placeholder={editingUser ? "New Password (leave blank to keep)" : "Password (min 6 chars)"}
+                    value={userForm.password}
+                    onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca]"
+                  />
+                  <select
+                    value={userForm.role}
+                    onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg bg-white border border-[#ddd5ca]"
+                  >
+                    <option value="customer">Customer</option>
+                    <option value="staff">Staff</option>
+                    <option value="admin">Admin</option>
+                    <option value="super_admin">Super Admin</option>
+                  </select>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={userForm.is_active}
+                      onChange={(e) => setUserForm({ ...userForm, is_active: e.target.checked })}
+                      className="accent-[#45151d]"
+                    />
+                    Account Active
+                  </label>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setUserModalOpen(false)} className="px-4 h-9 rounded-full border border-[#ddd5ca] text-xs">Cancel</button>
+                  <button type="submit" className="px-5 h-9 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-wider">
+                    {editingUser ? "Save User" : "Create User"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
         </div>
       )}
 
@@ -1364,7 +1642,7 @@ export default function AdminDashboardPage() {
               ["hero_stat2_label", "Trust Metric 2 Label"],
               ["hero_stat3_value", "Trust Metric 3 Value"],
               ["hero_stat3_label", "Trust Metric 3 Label"],
-              ["hero_image", "Hero Emblem / Banner Image URL"],
+              ["hero_image", "Homepage Banner Image URL (Single Image)"],
               ["announcement_text", "Top Bar Announcement"],
               ["cta_eyebrow", "Bottom Banner Eyebrow"],
               ["cta_title", "Bottom Banner Heading"],
@@ -1968,9 +2246,31 @@ export default function AdminDashboardPage() {
                     </thead>
                     <tbody className="divide-y divide-[#f0ece5]">
                       {(editingProduct.variants || []).map((v: any, idx: number) => (
-                        <tr key={`${v.size}-${v.color}-${idx}`}>
+                        <tr key={idx}>
                           <td className="p-2 font-semibold">{v.size}</td>
-                          <td className="p-2">{v.color}</td>
+                          <td className="p-2">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="color"
+                                value={v.color_hex || "#79152a"}
+                                onChange={(e) => {
+                                  const copy = [...editingProduct.variants];
+                                  copy[idx] = { ...copy[idx], color_hex: e.target.value };
+                                  setEditingProduct({ ...editingProduct, variants: copy });
+                                }}
+                                className="h-6 w-6 rounded border border-[#ddd5ca] cursor-pointer shrink-0"
+                              />
+                              <input
+                                value={v.color || ""}
+                                onChange={(e) => {
+                                  const copy = [...editingProduct.variants];
+                                  copy[idx] = { ...copy[idx], color: e.target.value };
+                                  setEditingProduct({ ...editingProduct, variants: copy });
+                                }}
+                                className="w-24 h-7 px-2 rounded border border-[#ddd5ca]"
+                              />
+                            </div>
+                          </td>
                           <td className="p-2">
                             <input
                               type="number"
@@ -2028,13 +2328,35 @@ export default function AdminDashboardPage() {
                   <input type="file" accept="image/*,video/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleUploadFile(e.target.files[0])} />
                 </label>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {(editingProduct.media || []).map((m: any, i: number) => (
-                  <div key={i} className="relative w-16 h-20 rounded-lg overflow-hidden border border-[#ddd5ca]">
-                    {m.type === "video" ? <div className="w-full h-full bg-black text-white text-[9px] flex items-center justify-center">VIDEO</div> : <img src={m.url} alt="" className="w-full h-full object-cover" />}
-                    <button type="button" onClick={() => setEditingProduct({ ...editingProduct, media: editingProduct.media.filter((_: any, idx: number) => idx !== i) })} className="absolute top-0.5 right-0.5 bg-black/70 text-white w-4 h-4 rounded-full text-[10px] flex items-center justify-center">×</button>
-                  </div>
-                ))}
+              <div className="flex flex-wrap gap-3">
+                {(editingProduct.media || []).map((m: any, i: number) => {
+                  const prodColors = Array.from(
+                    new Set((editingProduct.variants || []).map((v: any) => (v.color || "").trim()).filter(Boolean))
+                  ) as string[];
+                  return (
+                    <div key={i} className="w-24 space-y-1">
+                      <div className="relative w-24 h-28 rounded-lg overflow-hidden border border-[#ddd5ca]">
+                        {m.type === "video" ? <div className="w-full h-full bg-black text-white text-[9px] flex items-center justify-center">VIDEO</div> : <img src={m.url} alt="" className="w-full h-full object-cover" />}
+                        <button type="button" onClick={() => setEditingProduct({ ...editingProduct, media: editingProduct.media.filter((_: any, idx: number) => idx !== i) })} className="absolute top-0.5 right-0.5 bg-black/70 text-white w-4 h-4 rounded-full text-[10px] flex items-center justify-center">×</button>
+                      </div>
+                      <select
+                        value={m.color || ""}
+                        onChange={(e) => {
+                          const nextMedia = [...(editingProduct.media || [])];
+                          nextMedia[i] = { ...nextMedia[i], color: e.target.value || null };
+                          setEditingProduct({ ...editingProduct, media: nextMedia });
+                        }}
+                        title="Assign this image to a specific colour"
+                        className="w-full h-6 px-1 rounded border border-[#ddd5ca] bg-white text-[9px]"
+                      >
+                        <option value="">All colours</option>
+                        {prodColors.map((cn) => (
+                          <option key={cn} value={cn}>{cn}</option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
