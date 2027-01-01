@@ -396,9 +396,6 @@ function AccountContent() {
             )}
           </div>
 
-          <div className="border-t border-[#e8e2d8] pt-4 text-[11px] text-[#756e67] text-center">
-            <p>Shoppers can also use Guest Checkout.</p>
-          </div>
         </div>
       </div>
     );
