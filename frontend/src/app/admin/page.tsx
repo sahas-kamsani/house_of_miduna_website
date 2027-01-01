@@ -1170,9 +1170,19 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-[#f0ece5]">
                   {customers.map((c) => (
                     <tr key={c.id}>
-                      <td className="p-3.5 font-medium">{c.full_name}</td>
+                      <td className="p-3.5">
+                        <div className="font-medium">{c.full_name}</div>
+                        {(c.gender || c.location || c.preferred_size || c.date_of_birth) && (
+                          <div className="text-[10px] text-[#756e67]">
+                            {[c.gender, c.location, c.preferred_size ? `Size ${c.preferred_size}` : "", c.date_of_birth ? `DOB ${c.date_of_birth}` : ""].filter(Boolean).join(" · ")}
+                          </div>
+                        )}
+                      </td>
                       <td className="p-3.5">{c.email}</td>
-                      <td className="p-3.5">{c.phone || "—"}</td>
+                      <td className="p-3.5">
+                        <div>{c.phone || "—"}</div>
+                        {c.alternate_phone && <div className="text-[10px] text-[#9a8f84]">Alt: {c.alternate_phone}</div>}
+                      </td>
                       <td className="p-3.5">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-semibold ${
                           c.role === "admin" || c.role === "super_admin"

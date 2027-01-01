@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Heart, LogOut, MapPin, Package, Plus, Sparkles, Trash2, User } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getSessionId } from "@/lib/api";
 import { useApp } from "@/lib/context";
 import { formatDate, formatINR, statusBadgeClass, statusLabel } from "@/lib/format";
 import type { Address, Order, Product } from "@/lib/types";
@@ -20,6 +20,11 @@ function AccountContent() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [alternatePhone, setAlternatePhone] = useState("");
+  const [gender, setGender] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [location, setLocation] = useState("");
+  const [preferredSize, setPreferredSize] = useState("");
   const [magicPreview, setMagicPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
@@ -133,7 +138,18 @@ function AccountContent() {
       } else if (authMode === "register") {
         const res = await apiFetch<{ token: string; user: any }>("/auth/register", {
           method: "POST",
-          body: JSON.stringify({ email, password, full_name: fullName, phone }),
+          body: JSON.stringify({
+            email,
+            password,
+            full_name: fullName,
+            phone,
+            alternate_phone: alternatePhone || undefined,
+            gender: gender || undefined,
+            date_of_birth: dateOfBirth || undefined,
+            location: location || undefined,
+            preferred_size: preferredSize || undefined,
+            session_id: getSessionId(),
+          }),
         });
         loginWithToken(res.token, res.user);
         toast("Account created successfully!");
@@ -214,8 +230,27 @@ function AccountContent() {
           <form onSubmit={handleAuth} className="space-y-3.5">
             {authMode === "register" && (
               <>
-                <input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
-                <input placeholder="Mobile / WhatsApp Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
+                <input required placeholder="Full Name *" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
+                <input required placeholder="Mobile / WhatsApp Number *" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <select value={gender} onChange={(e) => setGender(e.target.value)} className="h-11 px-3 rounded-xl border border-[#ddd5ca] text-sm bg-white text-[#2c2724] focus:outline-none focus:border-[#79152a]">
+                    <option value="">Gender</option>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <input type="date" aria-label="Date of Birth" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="h-11 px-3 rounded-xl border border-[#ddd5ca] text-sm bg-white text-[#2c2724] focus:outline-none focus:border-[#79152a]" />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input placeholder="City / Location" value={location} onChange={(e) => setLocation(e.target.value)} className="h-11 px-3 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
+                  <select value={preferredSize} onChange={(e) => setPreferredSize(e.target.value)} className="h-11 px-3 rounded-xl border border-[#ddd5ca] text-sm bg-white text-[#2c2724] focus:outline-none focus:border-[#79152a]">
+                    <option value="">Preferred Size</option>
+                    {["XS", "S", "M", "L", "XL", "XXL", "Free Size"].map((sz) => (
+                      <option key={sz} value={sz}>{sz}</option>
+                    ))}
+                  </select>
+                </div>
+                <input placeholder="Alternate Mobile (optional)" value={alternatePhone} onChange={(e) => setAlternatePhone(e.target.value)} className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]" />
               </>
             )}
             <input

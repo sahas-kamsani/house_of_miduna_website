@@ -12,7 +12,12 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     phone = db.Column(db.String(32), nullable=True, index=True)
+    alternate_phone = db.Column(db.String(32), nullable=True)
     full_name = db.Column(db.String(160), nullable=False)
+    gender = db.Column(db.String(24), nullable=True)
+    date_of_birth = db.Column(db.String(16), nullable=True)
+    location = db.Column(db.String(120), nullable=True)
+    preferred_size = db.Column(db.String(24), nullable=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(24), nullable=False, default="customer")  # customer | admin
     is_active = db.Column(db.Boolean, default=True, nullable=False)
@@ -29,7 +34,12 @@ class User(db.Model):
             "id": self.id,
             "email": self.email,
             "phone": self.phone,
+            "alternate_phone": self.alternate_phone,
             "full_name": self.full_name,
+            "gender": self.gender,
+            "date_of_birth": self.date_of_birth,
+            "location": self.location,
+            "preferred_size": self.preferred_size,
             "role": self.role,
             "is_active": self.is_active,
             "created_at": self.created_at.isoformat() if self.created_at else None,

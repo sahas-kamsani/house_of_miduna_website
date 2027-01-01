@@ -9,7 +9,7 @@ from app.auth_utils import (
     verify_password,
 )
 from app.extensions import db
-from app.models import Address, LoginAttempt, Order, User, WishlistItem
+from app.models import Address, LoginAttempt, Order, User, VisitorSession, WishlistItem
 from app.services.notifications import send_notification
 
 auth_bp = Blueprint("auth", __name__)
@@ -80,6 +80,12 @@ def register():
     password = data.get("password") or ""
     full_name = (data.get("full_name") or "").strip()
     phone = (data.get("phone") or "").strip()
+    alternate_phone = (data.get("alternate_phone") or "").strip() or None
+    gender = (data.get("gender") or "").strip() or None
+    date_of_birth = (data.get("date_of_birth") or "").strip()[:16] or None
+    location = (data.get("location") or "").strip()[:120] or None
+    preferred_size = (data.get("preferred_size") or "").strip()[:24] or None
+    session_id = (data.get("session_id") or "").strip()[:120]
 
     if not email or "@" not in email:
         return jsonify({"error": "Please enter a valid email address."}), 400
@@ -93,11 +99,23 @@ def register():
     user = User(
         email=email,
         phone=phone or None,
+        alternate_phone=alternate_phone,
         full_name=full_name,
+        gender=gender,
+        date_of_birth=date_of_birth,
+        location=location,
+        preferred_size=preferred_size,
         password_hash=hash_password(password),
         role="customer",
     )
     db.session.add(user)
+    db.session.flush()
+
+    if session_id and session_id not in ("ssr", "anon"):
+        vs = VisitorSession.query.filter_by(session_id=session_id).first()
+        if vs and not vs.user_id:
+            vs.user_id = user.id
+
     db.session.commit()
 
     send_notification(

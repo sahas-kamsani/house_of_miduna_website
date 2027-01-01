@@ -157,7 +157,12 @@ export interface User {
   id: number;
   email: string;
   phone?: string | null;
+  alternate_phone?: string | null;
   full_name: string;
+  gender?: string | null;
+  date_of_birth?: string | null;
+  location?: string | null;
+  preferred_size?: string | null;
   role: "customer" | "staff" | "admin" | "super_admin";
   is_active: boolean;
   created_at?: string;

@@ -70,3 +70,29 @@ def test_admin_strong_password_policy(client, admin_headers):
         json={"current_password": "AdminPass@123", "new_password": "NewStrong@2027!"},
     )
     assert strong.status_code == 200
+
+
+def test_register_stores_myntra_profile_fields(client):
+    res = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Divya Rao",
+            "email": "divya.rao@test.com",
+            "password": "Password123!",
+            "phone": "9876543210",
+            "alternate_phone": "9876500000",
+            "gender": "Female",
+            "date_of_birth": "1996-05-14",
+            "location": "Hyderabad",
+            "preferred_size": "M",
+            "session_id": "sess-reg-001",
+        },
+    )
+    assert res.status_code == 201
+    user = res.get_json()["user"]
+    assert user["phone"] == "9876543210"
+    assert user["alternate_phone"] == "9876500000"
+    assert user["gender"] == "Female"
+    assert user["date_of_birth"] == "1996-05-14"
+    assert user["location"] == "Hyderabad"
+    assert user["preferred_size"] == "M"
