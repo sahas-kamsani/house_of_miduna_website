@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Heart, LogOut, MapPin, Package, Plus, Sparkles, Trash2, User } from "lucide-react";
+import { Eye, EyeOff, Heart, LogOut, MapPin, Package, Plus, ShoppingBag, Sparkles, Trash2, User } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import { apiFetch, getSessionId } from "@/lib/api";
 import { useApp } from "@/lib/context";
@@ -12,12 +12,13 @@ import type { Address, Order, Product } from "@/lib/types";
 
 function AccountContent() {
   const params = useSearchParams();
-  const { user, authLoading, loginWithToken, logout, toast } = useApp();
+  const { user, authLoading, loginWithToken, logout, addToCart, toggleWishlist, toast } = useApp();
 
   // Auth states
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [alternatePhone, setAlternatePhone] = useState("");
@@ -78,6 +79,7 @@ function AccountContent() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [wishlist, setWishlist] = useState<Product[]>([]);
+  const [selectedWishlistIds, setSelectedWishlistIds] = useState<number[]>([]);
   const [newAddrOpen, setNewAddrOpen] = useState(false);
   const [addrForm, setAddrForm] = useState({
     label: "Home",
@@ -252,14 +254,24 @@ function AccountContent() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
             />
-            <input
-              type="password"
-              required
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full h-11 px-4 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full h-11 pl-4 pr-11 rounded-xl border border-[#ddd5ca] text-sm tracking-normal placeholder:text-[#9a8f84] focus:outline-none focus:border-[#79152a]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#756e67] hover:text-[#45151d] p-1"
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
             <button
               type="submit"
               disabled={busy}
@@ -394,8 +406,142 @@ function AccountContent() {
             <Link href="/shop" className="px-6 py-2.5 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-widest">Explore Pieces</Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-            {wishlist.map((p) => <ProductCard key={p.id} product={p} />)}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#f6f3ec] border border-[#e8e2d8] rounded-2xl px-4 py-3">
+              <label className="flex items-center gap-2 text-xs text-[#2c2724] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedWishlistIds.length === wishlist.length && wishlist.length > 0}
+                  onChange={(e) =>
+                    setSelectedWishlistIds(e.target.checked ? wishlist.map((p) => p.id) : [])
+                  }
+                  className="accent-[#45151d]"
+                />
+                Select all ({selectedWishlistIds.length}/{wishlist.length})
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {selectedWishlistIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const items = wishlist.filter((p) => selectedWishlistIds.includes(p.id));
+                      items.forEach((p) => {
+                        addToCart({
+                          product_id: p.id,
+                          variant_id: p.variants?.[0]?.id || null,
+                          slug: p.slug,
+                          name: p.name,
+                          sku: p.variants?.[0]?.sku || p.sku,
+                          image: p.primary_image,
+                          unit_price: p.base_price,
+                          size: p.sizes?.[0] || "Free Size",
+                          color: p.colors?.[0]?.name || "",
+                          quantity: 1,
+                          is_preorder: p.is_preorder,
+                          preorder_dispatch_date: p.preorder_dispatch_date,
+                          preorder_advance_percent: 100,
+                          payment_mode: "full",
+                        });
+                      });
+                      setSelectedWishlistIds([]);
+                      toast(`Added ${items.length} selected item(s) to bag`);
+                    }}
+                    className="h-9 px-4 rounded-full border border-[#45151d] text-[#45151d] text-[10px] uppercase tracking-wider hover:bg-[#45151d] hover:text-white transition-colors"
+                  >
+                    Add Selected ({selectedWishlistIds.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    wishlist.forEach((p) => {
+                      addToCart({
+                        product_id: p.id,
+                        variant_id: p.variants?.[0]?.id || null,
+                        slug: p.slug,
+                        name: p.name,
+                        sku: p.variants?.[0]?.sku || p.sku,
+                        image: p.primary_image,
+                        unit_price: p.base_price,
+                        size: p.sizes?.[0] || "Free Size",
+                        color: p.colors?.[0]?.name || "",
+                        quantity: 1,
+                        is_preorder: p.is_preorder,
+                        preorder_dispatch_date: p.preorder_dispatch_date,
+                        preorder_advance_percent: 100,
+                        payment_mode: "full",
+                      });
+                    });
+                    toast(`Added all ${wishlist.length} wishlist item(s) to bag`);
+                  }}
+                  className="h-9 px-4 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5 hover:bg-[#79152a] transition-colors"
+                >
+                  <ShoppingBag size={13} /> Add All to Bag
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5">
+              {wishlist.map((p) => {
+                const checked = selectedWishlistIds.includes(p.id);
+                return (
+                  <div key={p.id} className="space-y-2 relative">
+                    <label className="absolute top-2.5 left-2.5 z-20 bg-white/95 rounded-md p-1 shadow cursor-pointer flex items-center">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setSelectedWishlistIds((prev) =>
+                            e.target.checked ? [...prev, p.id] : prev.filter((id) => id !== p.id)
+                          )
+                        }
+                        aria-label={`Select ${p.name}`}
+                        className="accent-[#45151d] w-4 h-4"
+                      />
+                    </label>
+                    <ProductCard product={p} />
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addToCart({
+                            product_id: p.id,
+                            variant_id: p.variants?.[0]?.id || null,
+                            slug: p.slug,
+                            name: p.name,
+                            sku: p.variants?.[0]?.sku || p.sku,
+                            image: p.primary_image,
+                            unit_price: p.base_price,
+                            size: p.sizes?.[0] || "Free Size",
+                            color: p.colors?.[0]?.name || "",
+                            quantity: 1,
+                            is_preorder: p.is_preorder,
+                            preorder_dispatch_date: p.preorder_dispatch_date,
+                            preorder_advance_percent: 100,
+                            payment_mode: "full",
+                          })
+                        }
+                        className="flex-1 h-9 rounded-full bg-[#45151d] text-white text-[10px] uppercase tracking-wider flex items-center justify-center gap-1 hover:bg-[#79152a]"
+                      >
+                        <ShoppingBag size={12} /> Add to Bag
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await toggleWishlist(p.id);
+                          setWishlist((prev) => prev.filter((w) => w.id !== p.id));
+                          setSelectedWishlistIds((prev) => prev.filter((id) => id !== p.id));
+                        }}
+                        aria-label={`Remove ${p.name} from wishlist`}
+                        className="h-9 px-2.5 rounded-full border border-[#ddd5ca] text-[#756e67] hover:text-rose-700 hover:border-rose-300"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )
       )}

@@ -2,9 +2,9 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import { MessageCircle, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useApp } from "@/lib/context";
-import { formatINR } from "@/lib/format";
+import { buildWhatsAppLink, formatINR } from "@/lib/format";
 
 export default function CartDrawer() {
   const {
@@ -175,6 +175,23 @@ export default function CartDrawer() {
                 Checkout
               </Link>
             </div>
+            <a
+              href={buildWhatsAppLink(
+                [
+                  "Hi House of Midhuna, I would like to place an order:",
+                  ...cart.map(
+                    (i, idx) =>
+                      `${idx + 1}. ${i.name} (${i.sku}) | Size: ${i.size}${i.color ? ` | Colour: ${i.color}` : ""} | Qty: ${i.quantity} — ${formatINR(i.unit_price * i.quantity)}`
+                  ),
+                  `Total: ${formatINR(cartSubtotal)} (plus shipping if applicable)`,
+                ].join("\n")
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-10 rounded-full bg-[#247a5a] text-white text-[10px] uppercase tracking-[1.4px] flex items-center justify-center gap-1.5 hover:bg-[#1d664a] transition-colors"
+            >
+              <MessageCircle size={14} /> Order &amp; Pay via WhatsApp
+            </a>
           </div>
         )}
       </aside>

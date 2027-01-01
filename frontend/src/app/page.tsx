@@ -33,11 +33,19 @@ export default function HomePage() {
   const heroImage = siteContent?.hero_image ? String(siteContent.hero_image).trim() : "";
   const heroEyebrow = siteContent?.hero_eyebrow || "✧   The festive edit";
 
-  const filteredProducts = products.filter((p) => {
-    if (activeFilter === "all") return true;
-    if (activeFilter === "preorder") return p.is_preorder;
-    return p.category_slug === activeFilter;
-  });
+  const CATEGORY_ORDER: Record<string, number> = { sarees: 0, dresses: 1, frocks: 2 };
+  const filteredProducts = products
+    .filter((p) => {
+      if (activeFilter === "all") return true;
+      if (activeFilter === "preorder") return p.is_preorder;
+      return p.category_slug === activeFilter;
+    })
+    .sort((a, b) => {
+      if (activeFilter !== "all") return 0;
+      const ra = CATEGORY_ORDER[(a.category_slug || "").toLowerCase()] ?? 99;
+      const rb = CATEGORY_ORDER[(b.category_slug || "").toLowerCase()] ?? 99;
+      return ra - rb;
+    });
 
   const filterButtons = [
     { id: "all", label: "All" },
