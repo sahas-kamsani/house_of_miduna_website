@@ -276,3 +276,30 @@ def test_banner_content_persistence_and_color_images(client, admin_headers):
     color_images = upd.get_json()["product"]["color_images"]
     assert color_images["Wine"] == "/images/hom-red-lotus-front.jpg"
     assert color_images["Forest Green"] == "/images/hom-forest-lotus-front.jpg"
+
+
+def test_variant_color_rename_updates_storefront_colors(client, admin_headers):
+    prods = client.get("/api/products").get_json()["products"]
+    p = client.get(f"/api/products/{prods[0]['slug']}").get_json()["product"]
+    first_var = p["variants"][0]
+
+    upd = client.put(
+        f"/api/admin/products/{p['id']}",
+        headers=admin_headers,
+        json={
+            "variants": [
+                {
+                    "id": first_var["id"],
+                    "size": first_var["size"],
+                    "color": "Emerald Green",
+                    "color_hex": "#0b5e2e",
+                    "stock_qty": first_var["stock_qty"],
+                    "is_active": True,
+                }
+            ]
+        },
+    )
+    assert upd.status_code == 200
+
+    fresh = client.get(f"/api/products/{p['slug']}").get_json()["product"]
+    assert fresh["colors"] == [{"name": "Emerald Green", "hex": "#0b5e2e"}]
