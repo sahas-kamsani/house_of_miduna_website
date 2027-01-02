@@ -75,6 +75,8 @@ class Config:
 
     SHIPROCKET_EMAIL = os.getenv("SHIPROCKET_EMAIL", "").strip()
     SHIPROCKET_PASSWORD = os.getenv("SHIPROCKET_PASSWORD", "").strip()
+    DELHIVERY_API_TOKEN = os.getenv("DELHIVERY_API_TOKEN", "").strip()
+    DELHIVERY_ENV = os.getenv("DELHIVERY_ENV", "production").strip().lower()
     PICKUP_PINCODE = os.getenv("PICKUP_PINCODE", "500033")
 
     SMTP_HOST = os.getenv("SMTP_HOST", "").strip()

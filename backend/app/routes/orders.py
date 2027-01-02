@@ -423,8 +423,21 @@ def track_order():
             return jsonify({"error": "Email or phone does not match this order."}), 403
         verified = True
 
+    # Attach live Delhivery tracking & scan timeline when configured
+    order_payload = order.to_dict(masked=not verified)
+    if order.awb_number or order.order_number:
+        from app.services.shipping import track_delhivery_shipment
+
+        live = track_delhivery_shipment(awb=order.awb_number, ref_id=order.order_number)
+        if live:
+            order_payload["live_tracking"] = live
+            if not order_payload.get("tracking_url") and live.get("tracking_url"):
+                order_payload["tracking_url"] = live["tracking_url"]
+            if not order_payload.get("courier_name"):
+                order_payload["courier_name"] = "Delhivery"
+
     # Protect PII: mask email, phone, and street address unless verified via contact/auth
-    return jsonify({"order": order.to_dict(masked=not verified)})
+    return jsonify({"order": order_payload})
 
 
 @orders_bp.post("/orders/<order_number>/cancel")

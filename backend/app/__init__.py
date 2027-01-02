@@ -106,7 +106,11 @@ def create_app(test_config: dict | None = None):
             "stack": "Python Flask + SQLAlchemy + Alembic + Next.js",
             "env": app.config.get("FLASK_ENV", "development"),
             "payments_mode": payment_mode(),
-            "shipping_mode": "shiprocket_live" if app.config["SHIPROCKET_EMAIL"] else "simulated",
+            "shipping_mode": (
+                "delhivery_live"
+                if app.config.get("DELHIVERY_API_TOKEN")
+                else ("shiprocket_live" if app.config.get("SHIPROCKET_EMAIL") else "simulated")
+            ),
             "storage_mode": "s3_r2" if is_cloud_storage_enabled() else "local_disk",
             "email_mode": (
                 "resend"

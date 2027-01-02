@@ -837,9 +837,17 @@ def admin_update_order(order_id: int):
     if "courier_name" in data:
         order.courier_name = data["courier_name"]
     if "awb_number" in data:
-        order.awb_number = data["awb_number"]
+        order.awb_number = (data["awb_number"] or "").strip() or None
     if "tracking_url" in data:
-        order.tracking_url = data["tracking_url"]
+        order.tracking_url = (data["tracking_url"] or "").strip() or None
+    if order.awb_number and not order.tracking_url:
+        courier_low = (order.courier_name or "").strip().lower()
+        if not courier_low or "delhivery" in courier_low:
+            from app.services.shipping import delhivery_tracking_url
+
+            order.tracking_url = delhivery_tracking_url(order.awb_number)
+            if not order.courier_name:
+                order.courier_name = "Delhivery"
     if "preorder_dispatch_date" in data:
         order.preorder_dispatch_date = data["preorder_dispatch_date"]
     if "notes" in data:
@@ -926,6 +934,51 @@ def admin_notify_order_customer(order_id: int):
             "order": _serialize_admin_order(order),
         }
     )
+
+
+@admin_bp.post("/orders/<int:order_id>/sync-tracking")
+@admin_required
+def admin_sync_order_tracking(order_id: int):
+    """Fetches live Delhivery tracking for an order and updates status/AWB/URL if available."""
+    from app.services.shipping import track_delhivery_shipment
+
+    order = db.session.get(Order, order_id)
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    live = track_delhivery_shipment(awb=order.awb_number, ref_id=order.order_number)
+    if not live:
+        return jsonify({"error": "No live Delhivery tracking found yet for this order/AWB."}), 404
+
+    if live.get("awb") and not order.awb_number:
+        order.awb_number = live["awb"]
+    if live.get("tracking_url"):
+        order.tracking_url = live["tracking_url"]
+    if not order.courier_name:
+        order.courier_name = "Delhivery"
+
+    mapped = live.get("mapped_order_status")
+    status_changed = False
+    if mapped and mapped != order.status and order.status not in ("cancelled", "delivered"):
+        prev = order.status
+        order.status = mapped
+        status_changed = True
+        note = f"Synced from Delhivery ({live.get('current_status') or mapped})"
+        if live.get("location"):
+            note += f" at {live['location']}"
+        actor = g.current_user.email if getattr(g, "current_user", None) else "delhivery_sync"
+        append_order_history(order, mapped, f"{note} (was {prev}).", actor=actor)
+        if order.guest_email:
+            update_msg = build_customer_status_update(order, status=mapped, custom_note=note)
+            send_notification(
+                "email",
+                order.guest_email,
+                update_msg["subject"],
+                update_msg["email_body"],
+                related_order_number=order.order_number,
+            )
+
+    db.session.commit()
+    return jsonify({"order": order.to_dict(), "live_tracking": live, "status_changed": status_changed})
 
 
 @admin_bp.get("/orders/<int:order_id>/notifications")

@@ -8,12 +8,36 @@ import { useApp } from "@/lib/context";
 import { formatDate, formatINR, statusBadgeClass, statusLabel } from "@/lib/format";
 import type { Order } from "@/lib/types";
 
+interface LiveTrackingScan {
+  status: string;
+  location: string;
+  instructions: string;
+  timestamp: string;
+}
+
+interface LiveTracking {
+  provider: string;
+  awb: string;
+  tracking_url: string;
+  current_status: string;
+  mapped_order_status?: string | null;
+  location: string;
+  instructions: string;
+  status_time: string;
+  expected_delivery: string;
+  origin: string;
+  destination: string;
+  scans: LiveTrackingScan[];
+}
+
+type TrackedOrder = Order & { live_tracking?: LiveTracking };
+
 function TrackOrderContent() {
   const params = useSearchParams();
   const { toast } = useApp();
   const [orderNumber, setOrderNumber] = useState(params.get("order") || "");
   const [contact, setContact] = useState("");
-  const [order, setOrder] = useState<Order | null>(null);
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -160,6 +184,49 @@ function TrackOrderContent() {
               )}
             </div>
           </div>
+
+          {/* Live Delhivery Courier Tracking */}
+          {order.live_tracking && (
+            <div className="border border-[#e2d7c6] bg-[#faf6ef] rounded-xl p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Truck size={15} className="text-[#79152a]" />
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#501422]">
+                    Live Delhivery Tracking
+                  </h3>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#ddd5ca] text-[10px] font-medium text-[#501422]">
+                  {order.live_tracking.current_status || "In Progress"}
+                </span>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2 text-xs text-[#5e574f]">
+                <p><strong>AWB:</strong> {order.live_tracking.awb}</p>
+                {order.live_tracking.location && (
+                  <p><strong>Last Location:</strong> {order.live_tracking.location}</p>
+                )}
+                {order.live_tracking.expected_delivery && (
+                  <p><strong>Expected Delivery:</strong> {formatDate(order.live_tracking.expected_delivery)}</p>
+                )}
+                {order.live_tracking.instructions && (
+                  <p className="sm:col-span-2 text-[#501422]">{order.live_tracking.instructions}</p>
+                )}
+              </div>
+              {order.live_tracking.scans?.length > 0 && (
+                <div className="pt-2 border-t border-[#e8dfd1] space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {order.live_tracking.scans.map((scan, idx) => (
+                    <div key={idx} className="text-xs pl-3 border-l-2 border-[#79152a]/30">
+                      <p className="font-medium text-[#2c2724]">
+                        {scan.status}
+                        {scan.location ? <span className="text-[#756e67] font-normal"> · {scan.location}</span> : null}
+                      </p>
+                      {scan.instructions && <p className="text-[11px] text-[#5e574f]">{scan.instructions}</p>}
+                      {scan.timestamp && <p className="text-[10px] text-[#9a8f84]">{formatDate(scan.timestamp)}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Items */}
           <div className="space-y-2">
