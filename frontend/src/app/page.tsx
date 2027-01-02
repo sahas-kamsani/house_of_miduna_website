@@ -45,6 +45,12 @@ export default function HomePage() {
 
   const heroImage = siteContent?.hero_image ? String(siteContent.hero_image).trim() : "";
   const heroEyebrow = siteContent?.hero_eyebrow || "✧   The festive edit";
+  const igHandleClean = String(siteContent?.instagram_handle || igMeta.handle || "wardrobewins_3107")
+    .replace(/^https?:\/\/(?:www\.|m\.)?instagram\.com\//i, "")
+    .split("?")[0]
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/^@+/, "") || "wardrobewins_3107";
+  const igProfileUrl = `https://www.instagram.com/${igHandleClean}/`;
 
   const CATEGORY_ORDER: Record<string, number> = { sarees: 0, dresses: 1, frocks: 2 };
   const filteredProducts = products
@@ -173,8 +179,8 @@ export default function HomePage() {
       <InstagramReelsSection
         posts={igPosts}
         loading={reelsLoading}
-        handle={igMeta.handle}
-        profileUrl={igMeta.profile_url}
+        handle={`@${igHandleClean}`}
+        profileUrl={igProfileUrl}
       />
 
       {/* ==================== 4. OUR STORY — BY VARSHITHA (98c1b89) ==================== */}
@@ -208,7 +214,7 @@ export default function HomePage() {
             )}
             <div className="flex flex-wrap justify-center md:justify-start gap-6 text-[15px] text-[#501422]">
               <a
-                href="https://www.instagram.com/wardrobewins_3107/"
+                href={igProfileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline underline-offset-4 hover:opacity-70"

@@ -18,14 +18,17 @@ def storefront_config():
         if not is_production or payment_mode() == "live"
         else None
     )
+    from app.services.instagram import get_configured_instagram_handle
+
+    ig_handle = get_configured_instagram_handle()
     return jsonify(
         {
             "brand_name": "House of Midhuna",
             "tagline": "Dress Your Confidence",
             "whatsapp_number": current_app.config["WHATSAPP_NUMBER"],
             "support_email": current_app.config["SUPPORT_EMAIL"],
-            "instagram_handle": current_app.config["INSTAGRAM_HANDLE"],
-            "instagram_url": current_app.config["INSTAGRAM_URL"],
+            "instagram_handle": ig_handle,
+            "instagram_url": f"https://www.instagram.com/{ig_handle}/",
             "youtube_url": current_app.config["YOUTUBE_URL"],
             "delivery_window": "7–10 days",
             "free_shipping_threshold": 3999,

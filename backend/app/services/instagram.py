@@ -105,9 +105,27 @@ def fetch_instagram_graph_media(force: bool = False, limit: int = 12):
         return [], str(exc)
 
 
+def get_configured_instagram_handle() -> str:
+    """Returns the normalized Instagram handle (no @) from Site CMS, falling back to config."""
+    raw = ""
+    try:
+        from app.services.content import get_site_content
+
+        cms = get_site_content() or {}
+        raw = str(cms.get("instagram_handle") or "").strip()
+    except Exception:
+        raw = ""
+    if not raw:
+        raw = str(current_app.config.get("INSTAGRAM_HANDLE") or "wardrobewins_3107").strip()
+    # Normalize if admin pastes a full URL or leading @
+    raw = re.sub(r"^https?://(?:www\.|m\.)?instagram\.com/", "", raw, flags=re.IGNORECASE)
+    raw = raw.split("?")[0].strip().strip("/").lstrip("@")
+    return raw or "wardrobewins_3107"
+
+
 def get_combined_instagram_feed():
-    handle = current_app.config["INSTAGRAM_HANDLE"]
-    profile_url = current_app.config["INSTAGRAM_URL"]
+    handle = get_configured_instagram_handle()
+    profile_url = f"https://www.instagram.com/{handle}/"
     profile_embed_url = f"https://www.instagram.com/{handle}/embed"
     token_configured = bool(current_app.config.get("INSTAGRAM_ACCESS_TOKEN"))
 

@@ -109,6 +109,9 @@ export default function AdminDashboardPage() {
   const [editingIgUrl, setEditingIgUrl] = useState("");
   const [editingIgCaption, setEditingIgCaption] = useState("");
   const [savingIgId, setSavingIgId] = useState<number | null>(null);
+  const [editingHandle, setEditingHandle] = useState(false);
+  const [handleInput, setHandleInput] = useState("");
+  const [savingHandle, setSavingHandle] = useState(false);
   const [contentForm, setContentForm] = useState<Record<string, any> | null>(null);
   const [customSizeInput, setCustomSizeInput] = useState("");
   const [variantColor, setVariantColor] = useState("Wine");
@@ -1485,16 +1488,38 @@ export default function AdminDashboardPage() {
       )}
 
       {/* ==================== TAB: INSTAGRAM REELS & FEED ==================== */}
-      {tab === "instagram" && (
+      {tab === "instagram" && (() => {
+        const currentHandle =
+          String(contentForm?.instagram_handle || igStatus?.handle || "wardrobewins_3107")
+            .replace(/^https?:\/\/(?:www\.|m\.)?instagram\.com\//i, "")
+            .split("?")[0]
+            .replace(/^\/+|\/+$/g, "")
+            .replace(/^@+/, "") || "wardrobewins_3107";
+        const currentProfileUrl = `https://www.instagram.com/${currentHandle}/`;
+        return (
         <div className="grid lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-5">
             {/* Status card */}
             <div className="bg-white border border-[#e8e2d8] rounded-2xl p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-serif-display text-2xl flex items-center gap-2">
-                  <Instagram size={18} className="text-[#79152a]" /> @wardrobewins_3107
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-serif-display text-2xl flex items-center gap-2 min-w-0 truncate">
+                  <Instagram size={18} className="text-[#79152a] shrink-0" />
+                  <span className="truncate">@{currentHandle}</span>
+                  {!editingHandle && (
+                    <button
+                      type="button"
+                      title="Edit Instagram handle everywhere"
+                      onClick={() => {
+                        setHandleInput(currentHandle);
+                        setEditingHandle(true);
+                      }}
+                      className="text-[#756e67] hover:text-[#79152a] shrink-0 ml-1"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  )}
                 </h2>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
                   igStatus?.mode === "graph_api_live"
                     ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                     : igStatus?.mode === "manual_embeds"
@@ -1504,6 +1529,80 @@ export default function AdminDashboardPage() {
                   {igStatus?.mode || "preview"}
                 </span>
               </div>
+
+              {editingHandle && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const cleaned = handleInput
+                      .trim()
+                      .replace(/^https?:\/\/(?:www\.|m\.)?instagram\.com\//i, "")
+                      .split("?")[0]
+                      .replace(/^\/+|\/+$/g, "")
+                      .replace(/^@+/, "");
+                    if (!cleaned) {
+                      toast("Please enter a valid Instagram handle.", "error");
+                      return;
+                    }
+                    setSavingHandle(true);
+                    try {
+                      await apiFetch("/admin/content", {
+                        method: "PUT",
+                        body: JSON.stringify({
+                          ...(contentForm || {}),
+                          instagram_handle: cleaned,
+                        }),
+                      });
+                      setEditingHandle(false);
+                      toast(`Instagram handle updated to @${cleaned} across the site!`);
+                      await loadAll();
+                    } catch (err: any) {
+                      toast(err.message, "error");
+                    } finally {
+                      setSavingHandle(false);
+                    }
+                  }}
+                  className="bg-[#faf6ef] border border-[#e8e2d8] rounded-xl p-3 space-y-2"
+                >
+                  <label className="block text-[10px] uppercase tracking-wider text-[#756e67]">
+                    Instagram Handle (updates homepage, reels &amp; support)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-[#756e67]">@</span>
+                    <input
+                      required
+                      value={handleInput}
+                      onChange={(e) => setHandleInput(e.target.value)}
+                      placeholder="wardrobewins_3107"
+                      className="flex-1 h-9 px-3 rounded-lg border border-[#ddd5ca] bg-white text-xs"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={savingHandle}
+                      className="h-8 px-4 rounded-full bg-[#79152a] text-white text-[10px] uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-60"
+                    >
+                      {savingHandle ? (
+                        <>
+                          <RefreshCw size={11} className="animate-spin" /> Saving...
+                        </>
+                      ) : (
+                        "Save Handle"
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingHandle}
+                      onClick={() => setEditingHandle(false)}
+                      className="h-8 px-4 rounded-full border border-[#ddd5ca] bg-white text-[#5e574f] text-[10px] uppercase tracking-wider"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+
               <p className="text-xs text-[#5e574f] leading-relaxed">
                 Meta retired the old Basic Display API (Dec 2024). To pull videos automatically,
                 set <code>INSTAGRAM_ACCESS_TOKEN</code> in <code>backend/.env</code> for a free{" "}
@@ -1533,7 +1632,7 @@ export default function AdminDashboardPage() {
                   <RefreshCw size={12} className={syncingIg ? "animate-spin" : ""} /> Sync Graph API
                 </button>
                 <a
-                  href="https://www.instagram.com/wardrobewins_3107/"
+                  href={currentProfileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="h-9 px-4 rounded-full border border-[#ddd5ca] text-[10px] uppercase tracking-wider flex items-center"
@@ -1567,7 +1666,7 @@ export default function AdminDashboardPage() {
             >
               <h3 className="font-serif-display text-2xl">Add Reel / Video URL</h3>
               <p className="text-[11px] text-[#756e67]">
-                Paste any Reel or Post link from <code>@wardrobewins_3107</code> — renders immediately on the homepage with Meta&apos;s official video player.
+                Paste any Reel or Post link from <code>@{currentHandle}</code> — renders immediately on the homepage with Meta&apos;s official video player.
               </p>
               <input
                 required
@@ -1750,7 +1849,8 @@ export default function AdminDashboardPage() {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ==================== TAB: BANNERS & SITE CONTENT CMS ==================== */}
       {tab === "content" && contentForm && (

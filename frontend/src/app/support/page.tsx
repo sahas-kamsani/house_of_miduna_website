@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronDown, Mail, MessageCircle, Phone } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useApp } from "@/lib/context";
-import { INSTAGRAM_URL, SUPPORT_EMAIL, buildWhatsAppLink } from "@/lib/format";
+import { SUPPORT_EMAIL, buildWhatsAppLink } from "@/lib/format";
 import type { FaqItem } from "@/lib/types";
 
 export default function SupportPage() {
@@ -15,12 +15,23 @@ export default function SupportPage() {
   const [form, setForm] = useState({ name: "", contact: "", message: "" });
   const [waAfterSubmit, setWaAfterSubmit] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [igHandle, setIgHandle] = useState("wardrobewins_3107");
 
   useEffect(() => {
     apiFetch<{ faqs: FaqItem[] }>("/faqs")
       .then((d) => {
         setFaqs(d.faqs || []);
         if (d.faqs?.[0]) setOpenFaq(d.faqs[0].id);
+      })
+      .catch(() => {});
+    apiFetch<{ content: Record<string, any> }>("/content")
+      .then((d) => {
+        const raw = String(d.content?.instagram_handle || "")
+          .replace(/^https?:\/\/(?:www\.|m\.)?instagram\.com\//i, "")
+          .split("?")[0]
+          .replace(/^\/+|\/+$/g, "")
+          .replace(/^@+/, "");
+        if (raw) setIgHandle(raw);
       })
       .catch(() => {});
   }, []);
@@ -96,9 +107,9 @@ export default function SupportPage() {
                 <Mail size={18} className="text-[#79152a]" />
                 <div><strong>Email</strong><p className="text-xs text-[#756e67]">{SUPPORT_EMAIL}</p></div>
               </a>
-              <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3 rounded-xl bg-white border border-[#e8e2d8] hover:border-[#79152a]">
+              <a href={`https://www.instagram.com/${igHandle}/`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3 rounded-xl bg-white border border-[#e8e2d8] hover:border-[#79152a]">
                 <Phone size={18} className="text-[#c79a52]" />
-                <div><strong>Instagram</strong><p className="text-xs text-[#756e67]">@wardrobewins_3107</p></div>
+                <div><strong>Instagram</strong><p className="text-xs text-[#756e67]">@{igHandle}</p></div>
               </a>
             </div>
           </div>
