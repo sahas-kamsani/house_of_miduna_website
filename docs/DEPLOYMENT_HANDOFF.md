@@ -67,7 +67,9 @@ Vercel `get_domain_config` returned `misconfigured: false`, `conflicts: []`.
 | `RAZORPAY_KEY_SECRET` | Live Razorpay secret | For live payments |
 | `RAZORPAY_WEBHOOK_SECRET` | Strong random secret matching Razorpay Webhook | For live payments |
 | `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION=auto`, `S3_PUBLIC_BASE_URL` | Cloudflare R2 bucket credentials | For persistent media |
-| `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `PICKUP_PINCODE` | Shiprocket credentials | Optional |
+| `DELHIVERY_API_TOKEN` | Live Delhivery API token *(preferred for tracking & PIN serviceability)* | Live & verified |
+| `DELHIVERY_ENV` | `production` *(or `staging` for sandbox)* | Live & verified |
+| `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `PICKUP_PINCODE` | Shiprocket credentials *(optional fallback)* | Optional |
 | `INSTAGRAM_ACCESS_TOKEN` | Long-lived Instagram Graph API token | Optional |
 
 ### Vercel (`house-of-midhuna` Project Settings → Environment Variables)
@@ -150,8 +152,8 @@ pg_dump "<NEON_URI>" --format=custom --file="hom-backup-$(date +%F).dump"
 - [ ] **Google Sign-In:** Add `https://houseofmidhuna.com` and `https://www.houseofmidhuna.com` to **Google Cloud Console → Credentials → Authorized JavaScript origins**
 - [ ] **Razorpay Live Payments:** Add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in Render; configure webhook (`payment.captured`, `order.paid`) → `https://house-of-miduna-website.onrender.com/api/webhooks/razorpay`
 - [ ] **Resend Domain Verification:** Confirm `houseofmidhuna.com` DNS records show **Verified** at `https://resend.com/domains` so `varshitha@houseofmidhuna.com` sends live emails (verify `/api/health` shows `"email_mode": "resend"`)
-- [ ] **Shiprocket Live Rates:** Add `SHIPROCKET_EMAIL` & `SHIPROCKET_PASSWORD` in Render
-- [ ] **Upgrade Render to Starter ($7/mo)** before heavy traffic / daily orders (eliminates 30–50s free-tier cold-start sleep)
+- [x] **Delhivery Live Tracking & Serviceability:** `DELHIVERY_API_TOKEN` + `DELHIVERY_ENV=production` configured in Render; `/api/health` verified `"shipping_mode": "delhivery_live"` (tested `500001`, `110001`, `560001`)
+- [ ] **Upgrade Render to Starter ($7/mo)** or move Render service to **Singapore (`ap-southeast-1`)** next to Neon DB (eliminates 30–50s cold-start sleep and reduces cross-ocean API latency)
 - [ ] **Finalize 5 Legal Policy pages** in `https://houseofmidhuna.com/admin` → **Legal Policies CMS**
 
 ---
