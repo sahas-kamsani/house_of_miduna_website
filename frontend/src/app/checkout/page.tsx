@@ -374,6 +374,22 @@ function CheckoutContent() {
         </span>
       </div>
 
+      <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="text-xs sm:text-sm text-amber-950 leading-relaxed">
+          <strong className="font-semibold">Notice:</strong> Online payment integration (Razorpay) will be completed in{" "}
+          <strong>3–4 days</strong>. Till then, please place &amp; confirm your order directly on{" "}
+          <strong>WhatsApp</strong> using the green button in Order Summary.
+        </div>
+        <a
+          href={buildWhatsAppLink("Hi House of Midhuna, I would like to place an order via WhatsApp.")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-[#247a5a] text-white text-[10px] uppercase tracking-[1.4px] font-medium hover:bg-[#1d664a]"
+        >
+          <MessageCircle size={13} /> Order on WhatsApp
+        </a>
+      </div>
+
       <form onSubmit={handlePlaceOrder} className="grid lg:grid-cols-12 gap-10">
         {/* Shipping & Payment */}
         <div className="lg:col-span-7 space-y-8">
@@ -483,6 +499,9 @@ function CheckoutContent() {
             <h2 className="font-serif-display text-2xl">2. Payment Method</h2>
             <p className="text-xs text-[#756e67]">
               Secure online payment only — Cash on Delivery (COD) is not available.
+            </p>
+            <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+              Razorpay online payment integration will be ready in <strong>3–4 days</strong>. Till then, please complete your order via <strong>WhatsApp</strong> using the &ldquo;Order &amp; Pay via WhatsApp&rdquo; button.
             </p>
             <div className="grid sm:grid-cols-2 gap-3">
               {([

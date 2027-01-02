@@ -6,6 +6,7 @@ import ProductCard from "@/components/ProductCard";
 import PageLoader from "@/components/PageLoader";
 import InstagramReelsSection, { type InstagramFeedItem } from "@/components/InstagramReelsSection";
 import { apiFetch } from "@/lib/api";
+import { buildWhatsAppLink } from "@/lib/format";
 import type { Category, Product } from "@/lib/types";
 
 export default function HomePage() {
@@ -118,6 +119,19 @@ export default function HomePage() {
           >
             {siteContent?.hero_cta1 || "Shop the collection"} &nbsp; ⟶
           </a>
+          <p className="mt-5 inline-flex flex-wrap items-center gap-x-2 gap-y-1 border border-[#efd296]/40 bg-[#300712]/70 backdrop-blur-xs px-3.5 py-2 text-[11px] sm:text-xs text-[#fff8e9]/95 leading-snug">
+            <span>
+              Online payments (Razorpay) will be live in 3–4 days — till then, you can order directly on
+            </span>
+            <a
+              href={buildWhatsAppLink("Hi House of Midhuna, I would like to place an order.")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#efd296] underline underline-offset-2 hover:opacity-85"
+            >
+              WhatsApp ↗
+            </a>
+          </p>
         </div>
       </section>
 
