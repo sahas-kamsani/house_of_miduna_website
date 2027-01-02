@@ -121,7 +121,7 @@ export default function HomePage() {
           </a>
           <p className="mt-5 inline-flex flex-wrap items-center gap-x-2 gap-y-1 border border-[#efd296]/40 bg-[#300712]/70 backdrop-blur-xs px-3.5 py-2 text-[11px] sm:text-xs text-[#fff8e9]/95 leading-snug">
             <span>
-              Online payments (Razorpay) will be live in 3–4 days — till then, you can order directly on
+              Online payments will be live in 3–4 days — till then, you can order directly on
             </span>
             <a
               href={buildWhatsAppLink("Hi House of Midhuna, I would like to place an order.")}
