@@ -1,15 +1,53 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, CreditCard, Lock, MessageCircle, ShieldCheck, Smartphone } from "lucide-react";
 import { apiFetch, getSessionId, getTrafficSource, trackEvent } from "@/lib/api";
 import { useApp } from "@/lib/context";
 import { buildWhatsAppLink, formatINR } from "@/lib/format";
-import type { Address, Order } from "@/lib/types";
+import type { Address, CartItem, Order } from "@/lib/types";
 
-export default function CheckoutPage() {
+function CheckoutContent() {
+  const searchParams = useSearchParams();
+  const isBuyNow = searchParams.get("mode") === "buy_now";
   const { cart, clearCart, user, toast } = useApp();
+  const [buyNowItem, setBuyNowItem] = useState<CartItem | null>(null);
+  const [buyNowLoaded, setBuyNowLoaded] = useState(!isBuyNow);
+
+  useEffect(() => {
+    if (!isBuyNow) {
+      setBuyNowItem(null);
+      setBuyNowLoaded(true);
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem("hom_buy_now");
+      setBuyNowItem(raw ? (JSON.parse(raw) as CartItem) : null);
+    } catch {
+      setBuyNowItem(null);
+    } finally {
+      setBuyNowLoaded(true);
+    }
+  }, [isBuyNow]);
+
+  const checkoutItems = useMemo(
+    () => (isBuyNow ? (buyNowItem ? [buyNowItem] : []) : cart),
+    [isBuyNow, buyNowItem, cart]
+  );
+  const finishCheckoutClear = () => {
+    if (isBuyNow) {
+      try {
+        sessionStorage.removeItem("hom_buy_now");
+      } catch {
+        // ignore storage errors
+      }
+      setBuyNowItem(null);
+    } else {
+      clearCart();
+    }
+  };
 
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -82,12 +120,12 @@ export default function CheckoutPage() {
   };
 
   useEffect(() => {
-    if (cart.length === 0) return;
+    if (checkoutItems.length === 0) return;
     const pinToUse = pincode.length === 6 ? pincode : "";
     apiFetch("/orders/quote", {
       method: "POST",
       body: JSON.stringify({
-        items: cart.map((i) => ({
+        items: checkoutItems.map((i) => ({
           product_id: i.product_id,
           variant_id: i.variant_id,
           quantity: i.quantity,
@@ -104,7 +142,7 @@ export default function CheckoutPage() {
         }
       })
       .catch(() => {});
-  }, [cart, pincode, paymentMethod]);
+  }, [checkoutItems, pincode, paymentMethod]);
 
   const loadRazorpayScript = (): Promise<boolean> =>
     new Promise((resolve) => {
@@ -163,7 +201,7 @@ export default function CheckoutPage() {
             }
           );
           setConfirmedOrder(verified.order);
-          clearCart();
+          finishCheckoutClear();
           toast("Payment verified & order confirmed!");
         } catch (err: any) {
           toast(
@@ -205,7 +243,7 @@ export default function CheckoutPage() {
             state: stateName,
             pincode,
           },
-          items: cart.map((i) => ({
+          items: checkoutItems.map((i) => ({
             product_id: i.product_id,
             variant_id: i.variant_id,
             quantity: i.quantity,
@@ -248,7 +286,7 @@ export default function CheckoutPage() {
       );
       setPendingOrder(null);
       setConfirmedOrder(res.order);
-      clearCart();
+      finishCheckoutClear();
       toast("Payment verified & order confirmed!");
     } catch (err: any) {
       toast(err.message || "Payment verification failed.", "error");
@@ -307,10 +345,16 @@ export default function CheckoutPage() {
     );
   }
 
-  if (cart.length === 0) {
+  if (!buyNowLoaded) {
+    return <div className="py-24 text-center text-sm text-[#756e67]">Preparing checkout...</div>;
+  }
+
+  if (checkoutItems.length === 0) {
     return (
       <div className="max-w-lg mx-auto px-6 py-24 text-center">
-        <h1 className="font-serif-display text-4xl mb-4">Your bag is empty</h1>
+        <h1 className="font-serif-display text-4xl mb-4">
+          {isBuyNow ? "No item selected for Buy Now" : "Your bag is empty"}
+        </h1>
         <Link href="/shop" className="inline-block px-7 py-3 rounded-full bg-[#45151d] text-white text-xs uppercase tracking-widest">
           Explore Collection
         </Link>
@@ -470,9 +514,16 @@ export default function CheckoutPage() {
         {/* Summary */}
         <aside className="lg:col-span-5">
           <div className="bg-[#f6f3ec] rounded-2xl border border-[#e8e2d8] p-6 sticky top-28 space-y-5">
-            <h2 className="font-serif-display text-2xl">Order Summary</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-serif-display text-2xl">Order Summary</h2>
+              {isBuyNow && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#79152a]/10 text-[#79152a] text-[10px] uppercase tracking-wider font-medium">
+                  Direct Buy Now
+                </span>
+              )}
+            </div>
             <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
-              {cart.map((item) => (
+              {checkoutItems.map((item) => (
                 <div key={item.key} className="flex gap-3 items-center">
                   <img src={item.image} alt={item.name} className="w-12 h-16 rounded-lg object-cover bg-[#eee7dc]" />
                   <div className="flex-1 min-w-0">
@@ -531,7 +582,7 @@ export default function CheckoutPage() {
               href={buildWhatsAppLink(
                 [
                   "Hi House of Midhuna, I would like to place & pay for my order via WhatsApp:",
-                  ...cart.map(
+                  ...checkoutItems.map(
                     (i, idx) =>
                       `${idx + 1}. ${i.name} (${i.sku}) | Size: ${i.size}${i.color ? ` | Colour: ${i.color}` : ""} | Qty: ${i.quantity} — ${formatINR(i.unit_price * i.quantity)}`
                   ),
@@ -590,5 +641,13 @@ export default function CheckoutPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={<div className="py-24 text-center text-sm text-[#756e67]">Preparing checkout...</div>}>
+      <CheckoutContent />
+    </Suspense>
   );
 }

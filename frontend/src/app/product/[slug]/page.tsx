@@ -120,7 +120,7 @@ export default function ProductDetailPage() {
 
   const handleAdd = (buyNow = false) => {
     if (!product) return;
-    addToCart({
+    const item = {
       product_id: product.id,
       variant_id: activeVariant?.id || null,
       slug: product.slug,
@@ -134,9 +134,22 @@ export default function ProductDetailPage() {
       is_preorder: product.is_preorder,
       preorder_dispatch_date: product.preorder_dispatch_date,
       preorder_advance_percent: 100,
-      payment_mode: "full",
-    });
-    if (buyNow) router.push("/checkout");
+      payment_mode: "full" as const,
+    };
+    if (buyNow) {
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          "hom_buy_now",
+          JSON.stringify({
+            ...item,
+            key: `buynow-${item.product_id}-${item.variant_id || "std"}-${item.size}-${item.color}`,
+          })
+        );
+      }
+      router.push("/checkout?mode=buy_now");
+      return;
+    }
+    addToCart(item);
   };
 
   const buildOrderWaUrl = () => {
