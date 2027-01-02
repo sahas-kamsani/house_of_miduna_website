@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Heart, LogOut, MapPin, Package, Plus, ShoppingBag, Sparkles, Trash2, User } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import PageLoader from "@/components/PageLoader";
@@ -13,6 +13,7 @@ import type { Address, Order, Product } from "@/lib/types";
 
 function AccountContent() {
   const params = useSearchParams();
+  const router = useRouter();
   const { user, authLoading, loginWithToken, logout, addToCart, toggleWishlist, toast } = useApp();
 
   // Auth states
@@ -52,6 +53,7 @@ function AccountContent() {
             });
             loginWithToken(res.token, res.user);
             toast(res.created ? `Welcome, ${res.user.full_name}!` : `Welcome back, ${res.user.full_name}!`);
+            router.push("/");
           } catch (err: any) {
             toast(err.message || "Google sign-in failed.", "error");
           }
@@ -77,7 +79,7 @@ function AccountContent() {
     script.defer = true;
     script.onload = renderGoogle;
     document.head.appendChild(script);
-  }, [user, googleClientId, authMode, loginWithToken, toast]);
+  }, [user, googleClientId, authMode, loginWithToken, toast, router]);
 
   // Account data
   const [tab, setTab] = useState(params.get("tab") || "orders");
@@ -108,10 +110,11 @@ function AccountContent() {
         .then((res) => {
           loginWithToken(res.token, res.user);
           toast("Signed in with magic link!");
+          router.push("/");
         })
         .catch((err) => toast(err.message, "error"));
     }
-  }, [params, loginWithToken, toast]);
+  }, [params, loginWithToken, toast, router]);
 
   const loadAccountData = () => {
     if (!user) return;
@@ -144,6 +147,7 @@ function AccountContent() {
         });
         loginWithToken(res.token, res.user);
         toast(`Welcome back, ${res.user.full_name}!`);
+        router.push("/");
       } else {
         const res = await apiFetch<{ token: string; user: any }>("/auth/register", {
           method: "POST",
@@ -162,6 +166,7 @@ function AccountContent() {
         });
         loginWithToken(res.token, res.user);
         toast("Account created successfully!");
+        router.push("/");
       }
     } catch (err: any) {
       toast(err.message, "error");

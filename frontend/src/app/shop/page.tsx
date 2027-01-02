@@ -61,7 +61,17 @@ function ShopContent() {
       facets: { sizes: string[]; colors: string[] };
     }>(`/products?${params.toString()}`)
       .then((d) => {
-        setProducts(d.products || []);
+        const CATEGORY_ORDER: Record<string, number> = { sarees: 0, dresses: 1, frocks: 2 };
+        const incoming = d.products || [];
+        const sorted =
+          category === "all" && sort === "newest"
+            ? [...incoming].sort((a, b) => {
+                const ra = CATEGORY_ORDER[(a.category_slug || "").toLowerCase()] ?? 99;
+                const rb = CATEGORY_ORDER[(b.category_slug || "").toLowerCase()] ?? 99;
+                return ra - rb;
+              })
+            : incoming;
+        setProducts(sorted);
         setFacets(d.facets || { sizes: [], colors: [] });
         if (category !== "all") {
           const matched = categories.find((c) => c.slug === category);
