@@ -1,5 +1,6 @@
 from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy import or_
+from sqlalchemy.orm import joinedload, selectinload
 from app.auth_utils import optional_auth
 from app.extensions import db
 from app.models import Category, Order, OrderItem, Product, Review
@@ -43,7 +44,8 @@ def list_categories():
     include_sub = request.args.get("tree", "true").lower() == "true"
     if include_sub:
         roots = (
-            Category.query.filter_by(parent_id=None, is_active=True)
+            Category.query.options(selectinload(Category.subcategories))
+            .filter_by(parent_id=None, is_active=True)
             .order_by(Category.display_order.asc(), Category.id.asc())
             .all()
         )
@@ -58,7 +60,11 @@ def list_categories():
 
 @catalog_bp.get("/products")
 def list_products():
-    q = Product.query.filter_by(is_active=True)
+    q = Product.query.options(
+        joinedload(Product.category),
+        selectinload(Product.variants),
+        selectinload(Product.reviews),
+    ).filter_by(is_active=True)
 
     category_slug = (request.args.get("category") or "").strip()
     if category_slug and category_slug != "all":
@@ -128,10 +134,29 @@ def list_products():
             continue
         results.append(serialized)
 
-    # Facet values for filter sidebar
-    all_products = Product.query.filter_by(is_active=True).all()
-    all_sizes = sorted({v.size for prod in all_products for v in prod.variants if v.is_active})
-    all_colors = sorted({v.color for prod in all_products for v in prod.variants if v.is_active})
+    # Facet values for filter sidebar (reuse loaded products when unfiltered to avoid extra DB round-trips)
+    is_filtered = any(
+        [
+            category_slug and category_slug != "all",
+            collection,
+            request.args.get("new_arrival") == "true",
+            request.args.get("bestseller") == "true",
+            request.args.get("featured") == "true",
+            request.args.get("preorder") == "true",
+            search,
+            min_price is not None,
+            max_price is not None,
+        ]
+    )
+    facet_products = (
+        Product.query.options(selectinload(Product.variants))
+        .filter_by(is_active=True)
+        .all()
+        if is_filtered
+        else products
+    )
+    all_sizes = sorted({v.size for prod in facet_products for v in prod.variants if v.is_active})
+    all_colors = sorted({v.color for prod in facet_products for v in prod.variants if v.is_active})
 
     return jsonify(
         {
@@ -144,7 +169,15 @@ def list_products():
 
 @catalog_bp.get("/products/<slug>")
 def get_product(slug: str):
-    product = Product.query.filter_by(slug=slug, is_active=True).first()
+    product = (
+        Product.query.options(
+            joinedload(Product.category),
+            selectinload(Product.variants),
+            selectinload(Product.reviews),
+        )
+        .filter_by(slug=slug, is_active=True)
+        .first()
+    )
     if not product:
         return jsonify({"error": "Product not found"}), 404
 
@@ -157,7 +190,12 @@ def get_product(slug: str):
     data["reviews"] = [r.to_dict() for r in reviews]
 
     related = (
-        Product.query.filter(
+        Product.query.options(
+            joinedload(Product.category),
+            selectinload(Product.variants),
+            selectinload(Product.reviews),
+        )
+        .filter(
             Product.is_active.is_(True),
             Product.id != product.id,
         )
